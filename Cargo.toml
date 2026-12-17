@@ -1,0 +1,46 @@
+[package]
+name = "klavion"
+version = "0.1.0"
+edition = "2024"
+description = "Klavion: a sampled acoustic piano, as a desktop app and a CLAP, VST3, LV2 and AU plugin"
+license = "MIT"
+default-run = "klavion"
+
+# Stand-alone project (not part of the Ichos or crug workspaces).
+[workspace]
+
+[lib]
+name = "klavion"
+path = "src/lib.rs"
+# cdylib: the CLAP/VST3/LV2 plugin (`cargo ichos bundle`); rlib: the app, tools and tests.
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "klavion"
+path = "src/main.rs"
+
+[[bin]]
+name = "klavion-prep"
+path = "src/bin/klavion-prep.rs"
+
+[dependencies]
+ichos = { path = "../Ichos/crates/ichos", features = ["clap", "vst3", "lv2"] }
+crug = { path = "../crug" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.dev]
+# sample playback is unusably slow unoptimised; keep debug info but optimise.
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+[package.metadata.ichos]
+name = "Klavion"
+id = "audio.klavion.piano"
+vendor = "Klavion"
+au-type = "aumu"
+au-subtype = "Klvn"
+au-manufacturer = "Klvn"
