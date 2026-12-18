@@ -36,6 +36,8 @@ impl Default for Options {
 const TARGET_PEAK_DB: f32 = -8.0;
 /// Tails are cut where they fall this far below the sample's peak.
 const TAIL_FLOOR_DB: f32 = -72.0;
+/// The FLAC encoder's (fixed) block size.
+const FLAC_BLOCK: usize = 4096;
 /// The cut fades over this long.
 const TAIL_FADE: f32 = 0.3;
 
@@ -55,6 +57,8 @@ pub struct SourceZone {
     pub veltrack: f32,
     pub rt_decay: f32,
     pub release: bool,
+    /// Low-pass the sample at this frequency (SFZ `cutoff`).
+    pub cutoff: Option<f32>,
 }
 
 impl From<sfz::Region> for SourceZone {
@@ -72,6 +76,7 @@ impl From<sfz::Region> for SourceZone {
             veltrack: r.veltrack,
             rt_decay: r.rt_decay,
             release: r.release,
+            cutoff: r.cutoff,
         }
     }
 }
@@ -140,9 +145,10 @@ fn iowa_zones(dir: &Path) -> Result<Vec<SourceZone>, String> {
             hi_vel,
             gain_db: 0.0,
             // each layer gets a little softer towards its bottom edge
-            veltrack: 0.35,
+            veltrack: 0.6,
             rt_decay: 0.0,
             release: false,
+            cutoff: None,
         });
     }
     if zones.is_empty() {
@@ -164,7 +170,15 @@ pub fn source_zones(piano: PianoId, src: &Path) -> Result<Vec<SourceZone>, Strin
     };
     match piano {
         PianoId::Iowa => iowa_zones(src),
-        PianoId::Salamander => sfz(&["salamander grand piano v3"], &[]),
+        // its release group mixes key-up noises with sympathetic string
+        // resonances (harm*); Klavion's key noise is the former
+        PianoId::Salamander => Ok(sfz(&["salamander grand piano v3"], &[])?
+            .into_iter()
+            .filter(|z| {
+                let name = z.path.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
+                !(z.release && name.starts_with("harm"))
+            })
+            .collect()),
         PianoId::Splendid => sfz(&["splendid grand piano"], &[]),
         PianoId::Maestro => sfz(&["maestro concert grand"], &[]),
         PianoId::UprightKw => sfz(&["uprightpianokw"], &["small"]),
@@ -263,9 +277,32 @@ pub fn trim(audio: &AudioData, offset: u64, trim_onset: bool, max_seconds: f32) 
             start = i.saturating_sub((0.003 * rate) as usize).max(start);
         }
     }
-    let floor = (peak * 10f32.powf(TAIL_FLOOR_DB / 20.0)).max(1.5e-5);
-    let last = (start..frames).rev().find(|&i| abs_at(i) > floor).unwrap_or(start);
-    let mut end = (last + (0.05 * rate) as usize).min(frames);
+    // the tail ends where the note sinks into the recording's own noise
+    // (measured at the very end) or TAIL_FLOOR_DB below the peak
+    let win = ((0.05 * rate) as usize).max(1);
+    let rms = |from: usize, to: usize| {
+        let n = (to - from).max(1) as f32;
+        let sum: f32 = (from..to)
+            .map(|i| audio.channels.iter().map(|c| c[i] * c[i]).sum::<f32>())
+            .sum();
+        (sum / (n * audio.channels.len() as f32)).sqrt()
+    };
+    let noise = if frames - start > 20 * win {
+        rms(frames - 8 * win, frames)
+    } else {
+        0.0
+    };
+    let floor = (peak * 10f32.powf(TAIL_FLOOR_DB / 20.0)).max(noise * 2.0).max(1e-5);
+    let mut last = start;
+    let mut w = frames;
+    while w > start + win {
+        if rms(w - win, w) > floor {
+            last = w;
+            break;
+        }
+        w -= win;
+    }
+    let mut end = (last + win).min(frames);
     end = end.min(start + (max_seconds.max(0.5) * rate) as usize).max(start + 1);
     let len = end - start;
     let fade = ((TAIL_FADE * rate) as usize).min(len / 4).max(1);
@@ -282,6 +319,31 @@ pub fn trim(audio: &AudioData, offset: u64, trim_onset: bool, max_seconds: f32) 
         })
         .collect();
     AudioData { sample_rate: audio.sample_rate, channels }
+}
+
+/// One file to convert.
+struct Job {
+    path: PathBuf,
+    offset: u64,
+    onset: bool,
+    /// Longest kept, in seconds.
+    max: f32,
+    cutoff: Option<f32>,
+    /// Output, relative to the piano's folder.
+    name: String,
+}
+
+/// A 12 dB/octave low-pass, as SFZ's default filter.
+fn low_pass(audio: &mut AudioData, hz: f32) {
+    let sr = audio.sample_rate as f64;
+    if hz >= audio.sample_rate as f32 * 0.45 {
+        return;
+    }
+    for c in &mut audio.channels {
+        let mut f = ichos::dsp::EqBand::new();
+        f.set(ichos::dsp::EqShape::LowPass, hz, 0.707, 0.0, sr);
+        f.process_block(c);
+    }
 }
 
 /// The longest a note on `key` is kept.
@@ -313,20 +375,20 @@ pub fn prepare(
     }
 
     // one output file per distinct (source, offset), named after the source
-    let mut jobs: Vec<(PathBuf, u64, bool, f32, String)> = Vec::new();
-    let mut job_of: HashMap<(PathBuf, u64), usize> = HashMap::new();
+    let mut jobs: Vec<Job> = Vec::new();
+    let mut job_of: HashMap<(PathBuf, u64, Option<u32>), usize> = HashMap::new();
     let mut zone_job = Vec::with_capacity(zones.len());
     for z in &zones {
-        let k = (z.path.clone(), z.offset);
+        let k = (z.path.clone(), z.offset, z.cutoff.map(f32::to_bits));
         let j = *job_of.entry(k).or_insert_with(|| {
             let name = format!("samples/{:04}-{}.flac", jobs.len(), safe_name(&z.path));
             let max = if z.release { 10.0 } else { max_len(z.root, opts) };
-            jobs.push((z.path.clone(), z.offset, z.trim_onset, max, name));
+            jobs.push(Job { path: z.path.clone(), offset: z.offset, onset: z.trim_onset, max, cutoff: z.cutoff, name });
             jobs.len() - 1
         });
         // a shared file keeps the longest limit asked of it
         let max = if z.release { 10.0 } else { max_len(z.root, opts) };
-        jobs[j].3 = jobs[j].3.max(max);
+        jobs[j].max = jobs[j].max.max(max);
         zone_job.push(j);
     }
 
@@ -344,9 +406,19 @@ pub fn prepare(
             s.spawn(|| {
                 loop {
                     let i = next.fetch_add(1, Ordering::Relaxed);
-                    let Some((path, offset, onset, max, name)) = jobs.get(i) else { break };
-                    let r = read_audio(path).and_then(|a| {
-                        let a = trim(&a, *offset, *onset, *max);
+                    let Some(job) = jobs.get(i) else { break };
+                    let name = &job.name;
+                    let r = read_audio(&job.path).and_then(|a| {
+                        let mut a = trim(&a, job.offset, job.onset, job.max);
+                        if let Some(hz) = job.cutoff {
+                            low_pass(&mut a, hz);
+                        }
+                        // whole FLAC blocks: the encoder can otherwise end on
+                        // a block too short for the decoder to accept
+                        let blocks = a.frames().div_ceil(FLAC_BLOCK) * FLAC_BLOCK;
+                        for c in &mut a.channels {
+                            c.resize(blocks, 0.0);
+                        }
                         let n = (a.sample_rate as usize).min(a.frames());
                         let peak = a.channels.iter().flat_map(|c| &c[..n]).fold(0.0f32, |m, s| m.max(s.abs()));
                         ichos::io::write_file(tmp.join(name), &a, FileFormat::Flac { bits: 24 })
@@ -368,7 +440,7 @@ pub fn prepare(
     }
 
     let spec = |z: &SourceZone, j: usize| ZoneSpec {
-        file: jobs[j].4.clone(),
+        file: jobs[j].name.clone(),
         root: z.root,
         lo_key: z.lo_key,
         hi_key: z.hi_key,
@@ -449,6 +521,7 @@ mod tests {
             veltrack: 0.0,
             rt_decay: 0.0,
             release: false,
+            cutoff: None,
         }
     }
 
