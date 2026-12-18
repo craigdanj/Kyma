@@ -218,7 +218,9 @@ impl Panel {
                     // knob modules on the left, the narrower ones filling the rest
                     let gap = ui.spacing().item_spacing.x;
                     let wide = 4.0 * 66.0 + 2.0 * 16.0;
-                    let rest = (ui.available_width() - wide - gap - 2.0 * 16.0 - 4.0).max(120.0);
+                    // each module adds its own margins (20 left, 16 right) to the width it's given
+                    let margins = 36.0;
+                    let rest = (ui.available_width() - wide - gap - 2.0 * margins - 1.0).max(120.0);
                     ui.horizontal_top(|ui| {
                         self.touch(ui, wide);
                         self.tuning(ui, rest);
