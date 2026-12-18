@@ -127,7 +127,10 @@ fetch_in162() {
     local magnet="magnet:?xt=urn:btih:4c1609b3098a309a32b6ce848dc3711b5182d9c9&dn=Ivy%20Audio%20-%20Piano%20in%20162%20sfz.zip&tr=udp%3a%2f%2ftracker.opentrackr.org%3a1337%2fannounce&tr=udp%3a%2f%2fopen.demonii.com%3a1337%2fannounce&tr=udp%3a%2f%2ftracker.openbittorrent.com%3a80%2fannounce"
     if command -v aria2c >/dev/null; then
       # give up after 30 minutes without finishing
-      aria2c --seed-time=0 --bt-stop-timeout=1800 --dir="$SOURCES" "$magnet" || true
+      aria2c --seed-time=0 --bt-stop-timeout=1800 --enable-dht=true \
+        --dht-entry-point=dht.transmissionbt.com:6881 \
+        --bt-tracker="udp://tracker.opentrackr.org:1337/announce,udp://open.stealth.si:80/announce,udp://tracker.torrent.eu.org:451/announce" \
+        --dir="$SOURCES" "$magnet" || true
       zip="$(ls "$SOURCES"/*162*sfz*.zip 2>/dev/null | head -1 || true)"
     fi
     if [ -z "$zip" ]; then
