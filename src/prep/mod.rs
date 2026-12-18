@@ -36,8 +36,6 @@ impl Default for Options {
 const TARGET_PEAK_DB: f32 = -8.0;
 /// Tails are cut where they fall this far below the sample's peak.
 const TAIL_FLOOR_DB: f32 = -72.0;
-/// The FLAC encoder's (fixed) block size.
-const FLAC_BLOCK: usize = 4096;
 /// The cut fades over this long.
 const TAIL_FADE: f32 = 0.3;
 
@@ -479,12 +477,6 @@ pub fn prepare(
                         let mut a = trim(&a, job.offset, job.onset, job.max);
                         if let Some(hz) = job.cutoff {
                             low_pass(&mut a, hz);
-                        }
-                        // whole FLAC blocks: the encoder can otherwise end on
-                        // a block too short for the decoder to accept
-                        let blocks = a.frames().div_ceil(FLAC_BLOCK) * FLAC_BLOCK;
-                        for c in &mut a.channels {
-                            c.resize(blocks, 0.0);
                         }
                         let n = (a.sample_rate as usize).min(a.frames());
                         let peak = a
