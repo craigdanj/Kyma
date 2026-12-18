@@ -27,7 +27,10 @@ fn prepared_pianos_play() {
         let mut e = Engine::new(SR);
         // the default volume (-6 dB), dry
         let defaults = klavion::params::PianoParams::default().settings();
-        e.apply(&Settings { room: 0.0, ..defaults });
+        e.apply(&Settings {
+            room: 0.0,
+            ..defaults
+        });
         e.reset();
         e.swap_piano(piano);
         let mut loudness = Vec::new();
@@ -41,7 +44,11 @@ fn prepared_pianos_play() {
             for (cl, cr) in l.chunks_mut(256).zip(r.chunks_mut(256)) {
                 e.render(cl, cr);
             }
-            assert!(l.iter().chain(&r).all(|s| s.is_finite()), "{}: non-finite", id.info().name);
+            assert!(
+                l.iter().chain(&r).all(|s| s.is_finite()),
+                "{}: non-finite",
+                id.info().name
+            );
             let (peak, rms) = peak_and_rms(&l);
             loudness.push(rms);
             assert!(rms > 1e-3, "{} at {vel}: silent", id.info().name);
@@ -52,10 +59,17 @@ fn prepared_pianos_play() {
             e.render(&mut tail, &mut tail_r);
             e.reset();
         }
-        assert!(loudness[0] < loudness[2], "{}: velocity changes loudness", id.info().name);
+        assert!(
+            loudness[0] < loudness[2],
+            "{}: velocity changes loudness",
+            id.info().name
+        );
         eprintln!(
             "{}: loaded in {load_secs:.1} s, chord rms {:.3} / {:.3} / {:.3}",
-            id.info().name, loudness[0], loudness[1], loudness[2]
+            id.info().name,
+            loudness[0],
+            loudness[1],
+            loudness[2]
         );
         tested += 1;
     }
