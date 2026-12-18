@@ -170,7 +170,11 @@ impl Panel {
                             let note = (60 + 12 * self.octave + i as i32).clamp(0, 127) as u8;
                             if !self.typing.iter().any(|(k, _)| *k == key) {
                                 self.typing.push((key, note));
-                                let v = if modifiers.shift { self.velocity * 0.5 } else { self.velocity };
+                                let v = if modifiers.shift {
+                                    self.velocity * 0.5
+                                } else {
+                                    self.velocity
+                                };
                                 self.note(note, true, v);
                             }
                         }
@@ -199,7 +203,8 @@ impl Panel {
         ui.ctx().request_repaint_after(Duration::from_millis(33));
 
         let rect = ui.max_rect();
-        ui.painter().rect_filled(rect, 0.0, theme.palette.background);
+        ui.painter()
+            .rect_filled(rect, 0.0, theme.palette.background);
         ui.spacing_mut().item_spacing = Vec2::new(12.0, 12.0);
 
         // the chassis' own margins sit outside the width it's given
@@ -262,33 +267,35 @@ impl Panel {
         let loading = matches!(status, LoadStatus::Loading(_));
         Module::new("PIANO").show(ui, |ui| {
             ui.set_width(372.0);
-            egui::Grid::new("pianos").spacing(Vec2::new(8.0, 8.0)).show(ui, |ui| {
-                for (i, p) in PianoId::ALL.into_iter().enumerate() {
-                    let mut on = p == selected;
-                    let installed = p.is_installed();
-                    let accent = if installed { GOLD } else { RED };
-                    // two lines: the first word, then the rest
-                    let label = p.info().name.replacen(' ', "\n", 1);
-                    let r = ui.add(
-                        PillButton::toggle(label, &mut on)
-                            .accent(accent)
-                            .size(Vec2::new(114.0, 42.0)),
-                    );
-                    if r.clicked() && p != selected {
-                        let n = p.index() as f32 / (PianoId::ALL.len() - 1) as f32;
-                        send(ui, &r, param, n);
+            egui::Grid::new("pianos")
+                .spacing(Vec2::new(8.0, 8.0))
+                .show(ui, |ui| {
+                    for (i, p) in PianoId::ALL.into_iter().enumerate() {
+                        let mut on = p == selected;
+                        let installed = p.is_installed();
+                        let accent = if installed { GOLD } else { RED };
+                        // two lines: the first word, then the rest
+                        let label = p.info().name.replacen(' ', "\n", 1);
+                        let r = ui.add(
+                            PillButton::toggle(label, &mut on)
+                                .accent(accent)
+                                .size(Vec2::new(114.0, 42.0)),
+                        );
+                        if r.clicked() && p != selected {
+                            let n = p.index() as f32 / (PianoId::ALL.len() - 1) as f32;
+                            send(ui, &r, param, n);
+                        }
+                        let r = r.on_hover_text(if installed {
+                            format!("{} — {}", p.info().instrument, p.info().credit)
+                        } else {
+                            "Not prepared yet: see below".to_string()
+                        });
+                        ichos::gui::midi_learn_menu(ui, &r, param);
+                        if i % 3 == 2 {
+                            ui.end_row();
+                        }
                     }
-                    let r = r.on_hover_text(if installed {
-                        format!("{} — {}", p.info().instrument, p.info().credit)
-                    } else {
-                        "Not prepared yet: see below".to_string()
-                    });
-                    ichos::gui::midi_learn_menu(ui, &r, param);
-                    if i % 3 == 2 {
-                        ui.end_row();
-                    }
-                }
-            });
+                });
             let info = selected.info();
             let dim = crug::theme(ui.ctx()).palette.text_dim;
             ui.add_space(2.0);
@@ -307,7 +314,11 @@ impl Panel {
             } else if let LoadStatus::Failed { error, .. } = &status {
                 (0.0, format!("Couldn't load: {error}"), RED)
             } else if playing == Some(selected) {
-                (1.0, format!("Ready  ·  {} voices", self.status.voices()), GREEN)
+                (
+                    1.0,
+                    format!("Ready  ·  {} voices", self.status.voices()),
+                    GREEN,
+                )
             } else {
                 (0.5, "Switching after the notes stop…".to_string(), GOLD)
             };
@@ -316,7 +327,11 @@ impl Panel {
                 ui.label(RichText::new(text).size(12.0).color(color));
             });
             if loading {
-                ui.add(Meter::new(self.shared.progress()).horizontal().size(Vec2::new(340.0, 8.0)));
+                ui.add(
+                    Meter::new(self.shared.progress())
+                        .horizontal()
+                        .size(Vec2::new(340.0, 8.0)),
+                );
             }
             if self.shared.missing() {
                 let slug = info.slug;
@@ -390,7 +405,8 @@ impl Panel {
             ui.set_width(width);
             ui.horizontal_top(|ui| {
                 knob(ui, &p.volume, "VOLUME", GOLD, false);
-                let to_meter = |x: f32| ((20.0 * x.max(1e-6).log10() + 48.0) / 54.0).clamp(0.0, 1.0);
+                let to_meter =
+                    |x: f32| ((20.0 * x.max(1e-6).log10() + 48.0) / 54.0).clamp(0.0, 1.0);
                 let h = Vec2::new(10.0, 78.0);
                 ui.add(Meter::new(to_meter(l)).size(h).segments(16));
                 ui.add(Meter::new(to_meter(r)).size(h).segments(16));

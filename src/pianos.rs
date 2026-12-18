@@ -128,7 +128,11 @@ pub fn data_dir() -> PathBuf {
     if let Some(dir) = std::env::var_os("KLAVION_DATA").filter(|d| !d.is_empty()) {
         return PathBuf::from(dir);
     }
-    let home = || std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+    let home = || {
+        std::env::var_os("HOME")
+            .map(PathBuf::from)
+            .unwrap_or_default()
+    };
     if cfg!(target_os = "macos") {
         home().join("Library/Application Support/Klavion")
     } else if cfg!(windows) {

@@ -6,11 +6,16 @@
 pub fn rgba(n: u32) -> Vec<u8> {
     let k = 512.0 / n as f32; // icon units per pixel
     let cov = |d: f32| (0.5 - d / k).clamp(0.0, 1.0);
-    let lerp = |a: [f32; 3], b: [f32; 3], t: f32| [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * t.clamp(0.0, 1.0));
+    let lerp = |a: [f32; 3], b: [f32; 3], t: f32| {
+        [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * t.clamp(0.0, 1.0))
+    };
     let over = |c: &mut [f32; 3], col: [f32; 3], a: f32| *c = lerp(*c, col, a);
     let rect = |x: f32, y: f32, x0: f32, y0: f32, x1: f32, y1: f32, r: f32| {
         let (cx, cy) = ((x0 + x1) * 0.5, (y0 + y1) * 0.5);
-        let (qx, qy) = ((x - cx).abs() - ((x1 - x0) * 0.5 - r), (y - cy).abs() - ((y1 - y0) * 0.5 - r));
+        let (qx, qy) = (
+            (x - cx).abs() - ((x1 - x0) * 0.5 - r),
+            (y - cy).abs() - ((y1 - y0) * 0.5 - r),
+        );
         qx.max(0.0).hypot(qy.max(0.0)) + qx.max(qy).min(0.0) - r
     };
     let gold = [236.0, 196.0, 120.0];

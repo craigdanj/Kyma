@@ -229,7 +229,8 @@ impl Engine {
         self.width.reset();
         self.reverb.reset();
         self.volume.reset(self.settings.volume);
-        self.room_mix.reset(self.settings.room.clamp(0.0, 1.0) * 0.6);
+        self.room_mix
+            .reset(self.settings.room.clamp(0.0, 1.0) * 0.6);
     }
 
     pub fn is_active(&self) -> bool {
@@ -413,16 +414,15 @@ impl Engine {
     /// many sound.
     fn start(&mut self, voice: Voice) {
         let ringing = self.voices.iter().filter(|v| v.on && !v.damped).count();
-        if ringing >= POLYPHONY {
-            if let Some(old) = self
+        if ringing >= POLYPHONY
+            && let Some(old) = self
                 .voices
                 .iter_mut()
                 .filter(|v| v.on && !v.damped)
                 .min_by_key(|v| v.started)
-            {
-                old.damped = true;
-                old.mul = fade_mul(STEAL_FADE, self.sample_rate);
-            }
+        {
+            old.damped = true;
+            old.mul = fade_mul(STEAL_FADE, self.sample_rate);
         }
         let slot = match self.voices.iter().position(|v| !v.on) {
             Some(i) => i,
@@ -532,8 +532,8 @@ fn fade_mul(seconds: f32, sample_rate: f32) -> f32 {
 mod tests {
     use super::*;
     use crate::library::{KeyMap, PianoData, SampleData, ZoneSpec};
-    use std::sync::Arc;
     use crate::pianos::PianoId;
+    use std::sync::Arc;
 
     const SR: f32 = 48_000.0;
 
@@ -543,7 +543,9 @@ mod tests {
         let sine: Vec<f32> = (0..(2.0 * SR) as usize)
             .map(|i| (std::f32::consts::TAU * 440.0 * i as f32 / SR).sin() * 0.5)
             .collect();
-        let click: Vec<f32> = (0..2_000).map(|i| if i % 50 < 25 { 0.1 } else { -0.1 }).collect();
+        let click: Vec<f32> = (0..2_000)
+            .map(|i| if i % 50 < 25 { 0.1 } else { -0.1 })
+            .collect();
         let spec = |file: &str| ZoneSpec {
             file: file.into(),
             root: 69.0,
@@ -565,15 +567,15 @@ mod tests {
         Piano {
             id: PianoId::Salamander,
             data: Arc::new(PianoData {
-            samples: vec![
-                SampleData::new(&[sine], SR as u32).unwrap(),
-                SampleData::new(&[click], SR as u32).unwrap(),
-            ],
-            zones: vec![zone(0)],
-            map: KeyMap::build(&[spec("a")]),
-            releases: vec![zone(1)],
-            release_map: KeyMap::build(&[spec("b")]),
-            level: 1.0,
+                samples: vec![
+                    SampleData::new(&[sine], SR as u32).unwrap(),
+                    SampleData::new(&[click], SR as u32).unwrap(),
+                ],
+                zones: vec![zone(0)],
+                map: KeyMap::build(&[spec("a")]),
+                releases: vec![zone(1)],
+                release_map: KeyMap::build(&[spec("b")]),
+                level: 1.0,
             }),
         }
     }
@@ -625,7 +627,10 @@ mod tests {
         assert!(rms(&l[l.len() - 4800..]) > 0.1, "held by the pedal");
         e.set_sustain(false);
         let (l, _) = render(&mut e, 1.0);
-        assert!(rms(&l[l.len() - 4800..]) < 1e-3, "damped when the pedal lifts");
+        assert!(
+            rms(&l[l.len() - 4800..]) < 1e-3,
+            "damped when the pedal lifts"
+        );
     }
 
     #[test]
@@ -637,7 +642,12 @@ mod tests {
         e.note_off(48);
         e.note_off(72);
         render(&mut e, 1.0);
-        let held: Vec<u8> = e.voices.iter().filter(|v| v.on && v.kind == Kind::Note).map(|v| v.key).collect();
+        let held: Vec<u8> = e
+            .voices
+            .iter()
+            .filter(|v| v.on && v.kind == Kind::Note)
+            .map(|v| v.key)
+            .collect();
         assert_eq!(held, vec![48]);
     }
 
@@ -659,7 +669,12 @@ mod tests {
         e.reset();
         e.note_on(60, 0.3);
         let (soft, _) = render(&mut e, 0.1);
-        assert!(rms(&soft) < rms(&loud) * 0.3, "{} vs {}", rms(&soft), rms(&loud));
+        assert!(
+            rms(&soft) < rms(&loud) * 0.3,
+            "{} vs {}",
+            rms(&soft),
+            rms(&loud)
+        );
     }
 
     #[test]
@@ -679,10 +694,19 @@ mod tests {
         render(&mut e, 0.1);
         e.note_off(60);
         assert!(e.voices.iter().any(|v| v.on && v.kind == Kind::Release));
-        e.apply(&Settings { release_noise: 0.0, room: 0.0, volume: 1.0, ..Settings::default() });
+        e.apply(&Settings {
+            release_noise: 0.0,
+            room: 0.0,
+            volume: 1.0,
+            ..Settings::default()
+        });
         e.note_on(62, 1.0);
         e.note_off(62);
-        let releases = e.voices.iter().filter(|v| v.on && v.kind == Kind::Release && v.key == 62).count();
+        let releases = e
+            .voices
+            .iter()
+            .filter(|v| v.on && v.kind == Kind::Release && v.key == 62)
+            .count();
         assert_eq!(releases, 0);
     }
 

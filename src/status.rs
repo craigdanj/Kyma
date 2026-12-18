@@ -68,8 +68,10 @@ impl Status {
     }
 
     pub fn set_pedals(&self, sustain: bool, sostenuto: bool, soft: bool) {
-        self.pedals
-            .store(sustain as u8 | (sostenuto as u8) << 1 | (soft as u8) << 2, Relaxed);
+        self.pedals.store(
+            sustain as u8 | (sostenuto as u8) << 1 | (soft as u8) << 2,
+            Relaxed,
+        );
     }
 
     /// (sustain, sostenuto, soft)
@@ -87,7 +89,8 @@ impl Status {
     }
 
     pub fn set_playing(&self, piano: Option<crate::pianos::PianoId>) {
-        self.playing.store(piano.map_or(0, |p| p as u32 + 1), Relaxed);
+        self.playing
+            .store(piano.map_or(0, |p| p as u32 + 1), Relaxed);
     }
 
     pub fn playing(&self) -> Option<crate::pianos::PianoId> {

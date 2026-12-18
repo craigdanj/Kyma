@@ -39,7 +39,8 @@ pub fn read(bytes: &[u8]) -> Result<AudioData, String> {
         let body = &bytes[at + 8..(at + 8 + size).min(bytes.len())];
         match id {
             b"COMM" if body.len() >= 18 => {
-                if aifc && body.len() >= 22 && &body[18..22] != b"NONE" && &body[18..22] != b"twos" {
+                if aifc && body.len() >= 22 && &body[18..22] != b"NONE" && &body[18..22] != b"twos"
+                {
                     return Err("compressed AIFF-C isn't supported".into());
                 }
                 comm = Some((
@@ -60,7 +61,9 @@ pub fn read(bytes: &[u8]) -> Result<AudioData, String> {
     let (channels, frames, bits, rate) = comm.ok_or("AIFF without COMM chunk")?;
     let data = ssnd.ok_or("AIFF without SSND chunk")?;
     if channels == 0 || !(8..=32).contains(&bits) {
-        return Err(format!("unsupported AIFF: {channels} channels, {bits} bits"));
+        return Err(format!(
+            "unsupported AIFF: {channels} channels, {bits} bits"
+        ));
     }
     let width = bits.div_ceil(8);
     let frames = frames.min(data.len() / (width * channels));

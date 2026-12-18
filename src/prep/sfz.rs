@@ -35,7 +35,12 @@ pub struct Region {
 type Opcodes = HashMap<String, String>;
 
 /// Reads `path` and every file it includes, expanding `#define`s.
-fn preprocess(path: &Path, root_dir: &Path, defines: &mut HashMap<String, String>, depth: u32) -> Result<String, String> {
+fn preprocess(
+    path: &Path,
+    root_dir: &Path,
+    defines: &mut HashMap<String, String>,
+    depth: u32,
+) -> Result<String, String> {
     if depth > 16 {
         return Err("#include nested too deeply".into());
     }
@@ -151,15 +156,17 @@ fn tokenize(text: &str) -> Vec<(String, Vec<(String, String)>)> {
     let mut i = 0;
     let bytes = text.as_bytes();
     while i < bytes.len() {
-        if bytes[i] == b'<' {
-            if let Some(end) = text[i..].find('>') {
-                out.push((text[i + 1..i + end].trim().to_string(), Vec::new()));
-                i += end + 1;
-                continue;
-            }
+        if bytes[i] == b'<'
+            && let Some(end) = text[i..].find('>')
+        {
+            out.push((text[i + 1..i + end].trim().to_string(), Vec::new()));
+            i += end + 1;
+            continue;
         }
         // an opcode: name chars then '='
-        if is_name_char(bytes[i]) && (i == 0 || bytes[i - 1].is_ascii_whitespace() || bytes[i - 1] == b'>') {
+        if is_name_char(bytes[i])
+            && (i == 0 || bytes[i - 1].is_ascii_whitespace() || bytes[i - 1] == b'>')
+        {
             let start = i;
             let mut j = i;
             while j < bytes.len() && is_name_char(bytes[j]) {
@@ -295,7 +302,11 @@ pub fn read(path: &Path) -> Result<Vec<Region>, String> {
                 r.extend(master.clone());
                 r.extend(group.clone());
                 // ARIA's additive volumes: keep each level apart
-                for (name, src) in [("global_volume", &global), ("master_volume", &master), ("group_volume", &group)] {
+                for (name, src) in [
+                    ("global_volume", &global),
+                    ("master_volume", &master),
+                    ("group_volume", &group),
+                ] {
                     if let Some(v) = src.get(name) {
                         r.insert(name.into(), v.clone());
                     }
@@ -307,7 +318,10 @@ pub fn read(path: &Path) -> Result<Vec<Region>, String> {
                 continue;
             }
             "curve" => {
-                let index = ops.iter().find(|(k, _)| k == "curve_index").and_then(|(_, v)| v.parse().ok());
+                let index = ops
+                    .iter()
+                    .find(|(k, _)| k == "curve_index")
+                    .and_then(|(_, v)| v.parse().ok());
                 if let Some(index) = index {
                     let mut points: Vec<(f32, f32)> = ops
                         .iter()
@@ -331,8 +345,14 @@ pub fn read(path: &Path) -> Result<Vec<Region>, String> {
 
     let cc = cc_defaults(&control);
     let default_path = control.get("default_path").cloned().unwrap_or_default();
-    let note_offset: i32 = control.get("note_offset").and_then(|v| v.parse().ok()).unwrap_or(0);
-    let octave_offset: i32 = control.get("octave_offset").and_then(|v| v.parse().ok()).unwrap_or(0);
+    let note_offset: i32 = control
+        .get("note_offset")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
+    let octave_offset: i32 = control
+        .get("octave_offset")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
     // the keyswitch that's on at load
     let sw_default = raw_regions
         .iter()
@@ -341,7 +361,15 @@ pub fn read(path: &Path) -> Result<Vec<Region>, String> {
 
     let mut regions = Vec::new();
     for r in &raw_regions {
-        if let Some(region) = resolve(r, &cc, &curves, sw_default, &dir, &default_path, note_offset + 12 * octave_offset) {
+        if let Some(region) = resolve(
+            r,
+            &cc,
+            &curves,
+            sw_default,
+            &dir,
+            &default_path,
+            note_offset + 12 * octave_offset,
+        ) {
             regions.push(region);
         }
     }
@@ -356,7 +384,10 @@ type Curves = HashMap<u32, Vec<(f32, f32)>>;
 fn shape(curves: &Curves, index: u32, x: f32) -> f32 {
     let x = x.clamp(0.0, 1.0);
     if let Some(points) = curves.get(&index).filter(|p| !p.is_empty()) {
-        let after = points.iter().position(|p| p.0 >= x).unwrap_or(points.len() - 1);
+        let after = points
+            .iter()
+            .position(|p| p.0 >= x)
+            .unwrap_or(points.len() - 1);
         if after == 0 {
             return points[0].1;
         }
@@ -378,11 +409,21 @@ fn shape(curves: &Curves, index: u32, x: f32) -> f32 {
 }
 
 fn get_f(r: &Opcodes, name: &str, default: f32) -> f32 {
-    r.get(name).and_then(|v| v.trim().parse().ok()).unwrap_or(default)
+    r.get(name)
+        .and_then(|v| v.trim().parse().ok())
+        .unwrap_or(default)
 }
 
 /// A region in the default state, or `None` if it doesn't play then.
-fn resolve(r: &Opcodes, cc: &HashMap<u32, f32>, curves: &Curves, sw_default: Option<i32>, dir: &Path, default_path: &str, shift: i32) -> Option<Region> {
+fn resolve(
+    r: &Opcodes,
+    cc: &HashMap<u32, f32>,
+    curves: &Curves,
+    sw_default: Option<i32>,
+    dir: &Path,
+    default_path: &str,
+    shift: i32,
+) -> Option<Region> {
     let sample = r.get("sample")?;
     if sample.starts_with('*') {
         return None; // generated waveforms (*sine, *silence)
@@ -401,14 +442,18 @@ fn resolve(r: &Opcodes, cc: &HashMap<u32, f32>, curves: &Curves, sw_default: Opt
                 return None;
             }
         }
-        if k.starts_with("on_locc") || k.starts_with("on_hicc") || k.starts_with("start_locc") || k.starts_with("start_hicc") {
+        if k.starts_with("on_locc")
+            || k.starts_with("on_hicc")
+            || k.starts_with("start_locc")
+            || k.starts_with("start_hicc")
+        {
             return None;
         }
     }
-    if let Some(sw) = r.get("sw_last").and_then(|v| note(v)) {
-        if Some(sw) != sw_default {
-            return None;
-        }
+    if let Some(sw) = r.get("sw_last").and_then(|v| note(v))
+        && Some(sw) != sw_default
+    {
+        return None;
     }
     if r.contains_key("sw_down") || r.contains_key("sw_up") || r.contains_key("sw_previous") {
         return None;
@@ -489,7 +534,10 @@ fn resolve(r: &Opcodes, cc: &HashMap<u32, f32>, curves: &Curves, sw_default: Opt
             .get("cutoff")
             .and_then(|v| v.parse::<f32>().ok())
             .filter(|_| r.get("fil_type").is_none_or(|t| t.starts_with("lpf")))
-            .filter(|_| !r.keys().any(|k| k.starts_with("cutoff_oncc") || k.starts_with("cutoff_cc")))
+            .filter(|_| {
+                !r.keys()
+                    .any(|k| k.starts_with("cutoff_oncc") || k.starts_with("cutoff_cc"))
+            })
             .filter(|&c| c > 20.0 && c < 20_000.0),
     })
 }
@@ -555,7 +603,10 @@ mod tests {
         )
         .unwrap();
         let r = read(&dir.join("piano.sfz")).unwrap();
-        let names: Vec<_> = r.iter().map(|r| r.sample.file_name().unwrap().to_string_lossy().into_owned()).collect();
+        let names: Vec<_> = r
+            .iter()
+            .map(|r| r.sample.file_name().unwrap().to_string_lossy().into_owned())
+            .collect();
         assert_eq!(names, ["p C4.flac", "f C4.flac", "rel.flac"]);
         assert_eq!(r[0].sample, dir.join("Samples/p C4.flac"));
         assert_eq!((r[0].lo_vel, r[0].hi_vel, r[0].gain_db), (1, 64, -6.0));
@@ -571,7 +622,11 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("klavion-sfz-inline-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("Data")).unwrap();
         std::fs::write(dir.join("Data/vel.txt"), "#define $VEL v1\n#define $T 5\n").unwrap();
-        std::fs::write(dir.join("Data/region.txt"), "<region> tune=$T key=60 sample=C4$VEL.flac cutoff=1000\n").unwrap();
+        std::fs::write(
+            dir.join("Data/region.txt"),
+            "<region> tune=$T key=60 sample=C4$VEL.flac cutoff=1000\n",
+        )
+        .unwrap();
         std::fs::write(dir.join("Data/key.txt"), "sample=k_$KEY.flac key=$KEY\n").unwrap();
         std::fs::write(
             dir.join("p.sfz"),
@@ -582,7 +637,10 @@ mod tests {
         let r = read(&dir.join("p.sfz")).unwrap();
         assert_eq!(r.len(), 2);
         assert_eq!(r[0].sample, dir.join("C4v1.flac"));
-        assert_eq!((r[0].lo_vel, r[0].hi_vel, r[0].cutoff), (1, 26, Some(1000.0)));
+        assert_eq!(
+            (r[0].lo_vel, r[0].hi_vel, r[0].cutoff),
+            (1, 26, Some(1000.0))
+        );
         assert!((r[0].root - 59.95).abs() < 1e-5);
         assert_eq!(r[1].sample, dir.join("k_062.flac"));
         assert_eq!((r[1].lo_key, r[1].lo_vel, r[1].cutoff), (62, 27, None));

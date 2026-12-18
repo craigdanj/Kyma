@@ -114,7 +114,10 @@ impl SampleData {
         let pack = |c: &[f32]| {
             let mut v = Vec::with_capacity(PAD_BEFORE + left.len() + PAD_AFTER);
             v.resize(PAD_BEFORE, 0);
-            v.extend(c.iter().map(|s| (s * k).round().clamp(-32767.0, 32767.0) as i16));
+            v.extend(
+                c.iter()
+                    .map(|s| (s * k).round().clamp(-32767.0, 32767.0) as i16),
+            );
             v.resize(PAD_BEFORE + left.len() + PAD_AFTER, 0);
             v
         };
@@ -185,7 +188,7 @@ impl KeyMap {
         let mut map = vec![NONE; 128 * 128];
         for (z, s) in specs.iter().enumerate().take(NONE as usize) {
             for key in s.lo_key.min(127)..=s.hi_key.min(127) {
-                for vel in s.lo_vel.max(1).min(127)..=s.hi_vel.min(127) {
+                for vel in s.lo_vel.clamp(1, 127)..=s.hi_vel.min(127) {
                     let slot = &mut map[key as usize * 128 + vel as usize];
                     if *slot == NONE {
                         *slot = z as u16;
@@ -292,7 +295,10 @@ pub fn load(id: PianoId, dir: &Path, progress: &Progress) -> Result<Piano, Strin
     let shared = {
         let mut loaded = LOADED.lock().unwrap_or_else(|e| e.into_inner());
         loaded.retain(|(_, w)| w.strong_count() > 0);
-        loaded.iter().find(|(p, _)| *p == id).and_then(|(_, w)| w.upgrade())
+        loaded
+            .iter()
+            .find(|(p, _)| *p == id)
+            .and_then(|(_, w)| w.upgrade())
     };
     if let Some(data) = shared {
         progress.total.store(1, Ordering::Relaxed);
@@ -393,7 +399,11 @@ mod tests {
     #[test]
     fn map_covers_and_fills_gaps() {
         // two layers on 60..=62, one on 70 only up to velocity 80
-        let specs = [zone(60, 62, 1, 64), zone(60, 62, 65, 127), zone(70, 70, 1, 80)];
+        let specs = [
+            zone(60, 62, 1, 64),
+            zone(60, 62, 65, 127),
+            zone(70, 70, 1, 80),
+        ];
         let map = KeyMap::build(&specs);
         assert_eq!(map.get(61, 10), Some(0));
         assert_eq!(map.get(61, 100), Some(1));
@@ -407,7 +417,7 @@ mod tests {
     #[test]
     fn samples_round_trip_and_interpolate() {
         let ramp: Vec<f32> = (0..100).map(|i| i as f32 / 400.0).collect();
-        let s = SampleData::new(&[ramp.clone()], 44_100).unwrap();
+        let s = SampleData::new(std::slice::from_ref(&ramp), 44_100).unwrap();
         assert_eq!(s.frames(), 100);
         let (l, r) = s.frame(40.5);
         assert!((l - 40.5 / 400.0).abs() < 1e-3, "{l}");

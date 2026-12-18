@@ -83,7 +83,12 @@ fn main() -> ExitCode {
         let src = sources.join(info.slug);
         if !src.is_dir() {
             if explicit {
-                eprintln!("\n{}: not downloaded ({} missing); run scripts/fetch-samples.sh {}", info.name, src.display(), info.slug);
+                eprintln!(
+                    "\n{}: not downloaded ({} missing); run scripts/fetch-samples.sh {}",
+                    info.name,
+                    src.display(),
+                    info.slug
+                );
                 failed = true;
             }
             continue;
@@ -108,5 +113,9 @@ fn main() -> ExitCode {
             }
         }
     }
-    if failed { ExitCode::FAILURE } else { ExitCode::SUCCESS }
+    if failed {
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
+    }
 }

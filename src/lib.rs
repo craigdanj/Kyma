@@ -200,7 +200,8 @@ impl Klavion {
         for event in events {
             let at = (event.time as usize).min(frames);
             if at > start {
-                self.engine.render(&mut left[start..at], &mut right[start..at]);
+                self.engine
+                    .render(&mut left[start..at], &mut right[start..at]);
                 start = at;
             }
             self.handle(&event.kind);
@@ -258,12 +259,11 @@ impl Plugin for Klavion {
         if self.pending.is_none() {
             self.pending = self.receiver.try_recv();
         }
-        if !self.engine.is_active() {
-            if let Some(next) = self.pending.take() {
-                if let Some(old) = self.engine.swap_piano(next) {
-                    self.receiver.retire(old);
-                }
-            }
+        if !self.engine.is_active()
+            && let Some(next) = self.pending.take()
+            && let Some(old) = self.engine.swap_piano(next)
+        {
+            self.receiver.retire(old);
         }
         let s = self.params.settings();
         self.engine.apply(&s);

@@ -86,7 +86,9 @@ fn find_sfz(dir: &Path) -> Vec<PathBuf> {
     let mut found = Vec::new();
     let mut stack = vec![dir.to_path_buf()];
     while let Some(d) = stack.pop() {
-        let Ok(entries) = std::fs::read_dir(&d) else { continue };
+        let Ok(entries) = std::fs::read_dir(&d) else {
+            continue;
+        };
         for e in entries.flatten() {
             let p = e.path();
             if p.is_dir() {
@@ -104,8 +106,15 @@ fn find_sfz(dir: &Path) -> Vec<PathBuf> {
 /// `prefer` (in that order), else the first found.
 fn pick_sfz(dir: &Path, prefer: &[&str], avoid: &[&str]) -> Result<PathBuf, String> {
     let all = find_sfz(dir);
-    let name = |p: &PathBuf| p.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
-    let ok: Vec<&PathBuf> = all.iter().filter(|p| !avoid.iter().any(|a| name(p).contains(a))).collect();
+    let name = |p: &PathBuf| {
+        p.file_name()
+            .map(|n| n.to_string_lossy().to_lowercase())
+            .unwrap_or_default()
+    };
+    let ok: Vec<&PathBuf> = all
+        .iter()
+        .filter(|p| !avoid.iter().any(|a| name(p).contains(a)))
+        .collect();
     for want in prefer {
         if let Some(p) = ok.iter().find(|p| name(p).contains(&want.to_lowercase())) {
             return Ok((*p).clone());
@@ -122,7 +131,11 @@ fn iowa_zones(dir: &Path) -> Result<Vec<SourceZone>, String> {
     let entries = std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     for e in entries.flatten() {
         let path = e.path();
-        let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        let name = path
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned();
         let parts: Vec<&str> = name.split('.').collect();
         if parts.len() != 4 || parts[0] != "Piano" || !parts[3].eq_ignore_ascii_case("aiff") {
             continue;
@@ -133,7 +146,9 @@ fn iowa_zones(dir: &Path) -> Result<Vec<SourceZone>, String> {
             "ff" => (96, 127),
             _ => continue,
         };
-        let Some(key) = sfz::note(parts[2]) else { continue };
+        let Some(key) = sfz::note(parts[2]) else {
+            continue;
+        };
         zones.push(SourceZone {
             path,
             offset: 0,
@@ -154,7 +169,7 @@ fn iowa_zones(dir: &Path) -> Result<Vec<SourceZone>, String> {
     if zones.is_empty() {
         return Err(format!("no Piano.*.aiff files in {}", dir.display()));
     }
-    zones.sort_by(|a, b| (a.lo_key, a.lo_vel).cmp(&(b.lo_key, b.lo_vel)));
+    zones.sort_by_key(|a| (a.lo_key, a.lo_vel));
     Ok(zones)
 }
 
@@ -175,7 +190,12 @@ pub fn source_zones(piano: PianoId, src: &Path) -> Result<Vec<SourceZone>, Strin
         PianoId::Salamander => Ok(sfz(&["salamander grand piano v3"], &[])?
             .into_iter()
             .filter(|z| {
-                let name = z.path.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
+                let name = z
+                    .path
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .to_lowercase();
                 !(z.release && name.starts_with("harm"))
             })
             .collect()),
@@ -207,7 +227,9 @@ pub fn reduce_layers(zones: Vec<SourceZone>, max: usize) -> Vec<SourceZone> {
             let keep: Vec<usize> = if max == 1 {
                 vec![n - 1]
             } else {
-                (0..max).map(|k| (k * (n - 1) + (max - 1) / 2) / (max - 1)).collect()
+                (0..max)
+                    .map(|k| (k * (n - 1) + (max - 1) / 2) / (max - 1))
+                    .collect()
             };
             let mut kept: Vec<SourceZone> = Vec::with_capacity(max);
             for (i, z) in g.into_iter().enumerate() {
@@ -265,11 +287,20 @@ fn read_audio(path: &Path) -> Result<AudioData, String> {
 pub fn trim(audio: &AudioData, offset: u64, trim_onset: bool, max_seconds: f32) -> AudioData {
     let frames = audio.frames();
     let rate = audio.sample_rate.max(1) as f32;
-    let abs_at = |i: usize| audio.channels.iter().map(|c| c[i].abs()).fold(0.0f32, f32::max);
+    let abs_at = |i: usize| {
+        audio
+            .channels
+            .iter()
+            .map(|c| c[i].abs())
+            .fold(0.0f32, f32::max)
+    };
     let mut start = (offset as usize).min(frames);
     let peak = (start..frames).map(abs_at).fold(0.0f32, f32::max);
     if peak <= 0.0 {
-        return AudioData { sample_rate: audio.sample_rate, channels: audio.channels.iter().map(|_| vec![0.0; 1]).collect() };
+        return AudioData {
+            sample_rate: audio.sample_rate,
+            channels: audio.channels.iter().map(|_| vec![0.0; 1]).collect(),
+        };
     }
     if trim_onset {
         // the attack: first sample above −30 dB of the peak, less 3 ms
@@ -292,7 +323,9 @@ pub fn trim(audio: &AudioData, offset: u64, trim_onset: bool, max_seconds: f32) 
     } else {
         0.0
     };
-    let floor = (peak * 10f32.powf(TAIL_FLOOR_DB / 20.0)).max(noise * 2.0).max(1e-5);
+    let floor = (peak * 10f32.powf(TAIL_FLOOR_DB / 20.0))
+        .max(noise * 2.0)
+        .max(1e-5);
     let mut last = start;
     let mut w = frames;
     while w > start + win {
@@ -303,7 +336,9 @@ pub fn trim(audio: &AudioData, offset: u64, trim_onset: bool, max_seconds: f32) 
         w -= win;
     }
     let mut end = (last + win).min(frames);
-    end = end.min(start + (max_seconds.max(0.5) * rate) as usize).max(start + 1);
+    end = end
+        .min(start + (max_seconds.max(0.5) * rate) as usize)
+        .max(start + 1);
     let len = end - start;
     let fade = ((TAIL_FADE * rate) as usize).min(len / 4).max(1);
     let channels = audio
@@ -318,8 +353,14 @@ pub fn trim(audio: &AudioData, offset: u64, trim_onset: bool, max_seconds: f32) 
             v
         })
         .collect();
-    AudioData { sample_rate: audio.sample_rate, channels }
+    AudioData {
+        sample_rate: audio.sample_rate,
+        channels,
+    }
 }
+
+/// A written file: (frames, sample rate, peak in its first second).
+type Written = (usize, u32, f32);
 
 /// One file to convert.
 struct Job {
@@ -355,7 +396,13 @@ fn max_len(key: f32, opts: &Options) -> f32 {
 fn safe_name(path: &Path) -> String {
     let stem = path.file_stem().unwrap_or_default().to_string_lossy();
     stem.chars()
-        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect()
 }
 
@@ -371,7 +418,11 @@ pub fn prepare(
     let zones = reduce_layers(source_zones(piano, src)?, opts.max_layers);
     let missing: Vec<_> = zones.iter().filter(|z| !z.path.is_file()).collect();
     if let Some(z) = missing.first() {
-        return Err(format!("{} sample files are missing, e.g. {}", missing.len(), z.path.display()));
+        return Err(format!(
+            "{} sample files are missing, e.g. {}",
+            missing.len(),
+            z.path.display()
+        ));
     }
 
     // one output file per distinct (source, offset), named after the source
@@ -382,12 +433,27 @@ pub fn prepare(
         let k = (z.path.clone(), z.offset, z.cutoff.map(f32::to_bits));
         let j = *job_of.entry(k).or_insert_with(|| {
             let name = format!("samples/{:04}-{}.flac", jobs.len(), safe_name(&z.path));
-            let max = if z.release { 10.0 } else { max_len(z.root, opts) };
-            jobs.push(Job { path: z.path.clone(), offset: z.offset, onset: z.trim_onset, max, cutoff: z.cutoff, name });
+            let max = if z.release {
+                10.0
+            } else {
+                max_len(z.root, opts)
+            };
+            jobs.push(Job {
+                path: z.path.clone(),
+                offset: z.offset,
+                onset: z.trim_onset,
+                max,
+                cutoff: z.cutoff,
+                name,
+            });
             jobs.len() - 1
         });
         // a shared file keeps the longest limit asked of it
-        let max = if z.release { 10.0 } else { max_len(z.root, opts) };
+        let max = if z.release {
+            10.0
+        } else {
+            max_len(z.root, opts)
+        };
         jobs[j].max = jobs[j].max.max(max);
         zone_job.push(j);
     }
@@ -397,10 +463,12 @@ pub fn prepare(
     std::fs::create_dir_all(tmp.join("samples")).map_err(|e| format!("{}: {e}", tmp.display()))?;
 
     // (frames, rate, first-second peak) of each written file
-    let results: Mutex<Vec<Option<Result<(usize, u32, f32), String>>>> = Mutex::new(vec![None; jobs.len()]);
+    let results: Mutex<Vec<Option<Result<Written, String>>>> = Mutex::new(vec![None; jobs.len()]);
     let next = AtomicUsize::new(0);
     let done = AtomicUsize::new(0);
-    let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).clamp(1, 12);
+    let threads = std::thread::available_parallelism()
+        .map_or(4, |n| n.get())
+        .clamp(1, 12);
     std::thread::scope(|s| {
         for _ in 0..threads {
             s.spawn(|| {
@@ -420,14 +488,18 @@ pub fn prepare(
                             c.resize(blocks, 0.0);
                         }
                         let n = (a.sample_rate as usize).min(a.frames());
-                        let peak = a.channels.iter().flat_map(|c| &c[..n]).fold(0.0f32, |m, s| m.max(s.abs()));
+                        let peak = a
+                            .channels
+                            .iter()
+                            .flat_map(|c| &c[..n])
+                            .fold(0.0f32, |m, s| m.max(s.abs()));
                         ichos::io::write_file(tmp.join(name), &a, FileFormat::Flac { bits: 24 })
                             .map_err(|e| format!("{name}: {e}"))?;
                         Ok((a.frames(), a.sample_rate, peak))
                     });
                     results.lock().unwrap_or_else(|e| e.into_inner())[i] = Some(r);
                     let d = done.fetch_add(1, Ordering::Relaxed) + 1;
-                    if d % 25 == 0 || d == jobs.len() {
+                    if d.is_multiple_of(25) || d == jobs.len() {
                         log(&format!("  {d}/{} samples", jobs.len()));
                     }
                 }
@@ -474,7 +546,11 @@ pub fn prepare(
         .zip(&zone_job)
         .filter(|(z, _)| !z.release)
         .min_by_key(|(z, _)| {
-            let dist = if (z.lo_key..=z.hi_key).contains(&60) { 0 } else { z.lo_key.abs_diff(60).min(z.hi_key.abs_diff(60)) };
+            let dist = if (z.lo_key..=z.hi_key).contains(&60) {
+                0
+            } else {
+                z.lo_key.abs_diff(60).min(z.hi_key.abs_diff(60))
+            };
             (dist, 255 - z.hi_vel)
         });
     if let Some((z, &j)) = probe {
@@ -489,8 +565,18 @@ pub fn prepare(
     std::fs::rename(&tmp, out).map_err(|e| format!("{}: {e}", out.display()))?;
 
     let frames: usize = info.iter().map(|i| i.0).sum();
-    let mut layers: Vec<(u8, u8)> = manifest.zones.iter().map(|z| (z.lo_key, z.hi_key)).collect();
-    let per_key = |k: (u8, u8)| manifest.zones.iter().filter(|z| (z.lo_key, z.hi_key) == k).count();
+    let mut layers: Vec<(u8, u8)> = manifest
+        .zones
+        .iter()
+        .map(|z| (z.lo_key, z.hi_key))
+        .collect();
+    let per_key = |k: (u8, u8)| {
+        manifest
+            .zones
+            .iter()
+            .filter(|z| (z.lo_key, z.hi_key) == k)
+            .count()
+    };
     layers.dedup();
     Ok(Report {
         zones: manifest.zones.len(),
@@ -532,7 +618,11 @@ mod tests {
         assert_eq!(r.len(), 8);
         assert_eq!(r[0].lo_vel, 1);
         assert_eq!(r.last().unwrap().hi_vel, 127);
-        assert_eq!(r.last().unwrap().path, PathBuf::from("128"), "keeps the loudest");
+        assert_eq!(
+            r.last().unwrap().path,
+            PathBuf::from("128"),
+            "keeps the loudest"
+        );
         for w in r.windows(2) {
             assert_eq!(w[1].lo_vel, w[0].hi_vel + 1);
         }
@@ -545,7 +635,10 @@ mod tests {
         let mut c = vec![0.0f32; 500];
         c.extend((0..3_000).map(|i| (-(i as f32) / 200.0).exp()));
         c.extend(vec![0.0; 2_000]);
-        let a = AudioData { sample_rate: sr, channels: vec![c] };
+        let a = AudioData {
+            sample_rate: sr,
+            channels: vec![c],
+        };
         let t = trim(&a, 0, true, 60.0);
         assert!(t.frames() > 1_600 && t.frames() < 1_800, "{}", t.frames());
         assert!(t.channels[0][3] > 0.5, "starts at the attack");

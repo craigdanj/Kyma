@@ -43,8 +43,7 @@ impl Default for PianoParams {
             )
             .with_unit("×")
             .with_decimals(2),
-            release_noise: linear("release_noise", "Release Noise", 0.5, 0.0, 1.0)
-                .with_decimals(2),
+            release_noise: linear("release_noise", "Release Noise", 0.5, 0.0, 1.0).with_decimals(2),
 
             a4: linear("a4", "Tuning (A4)", 440.0, 425.0, 455.0)
                 .with_unit(" Hz")
