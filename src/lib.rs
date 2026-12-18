@@ -230,6 +230,11 @@ impl Plugin for Klavion {
             return false;
         }
         self.engine.set_sample_rate(config.sample_rate as f32);
+        // the first lock of the loader's mailbox allocates on some platforms
+        // (macOS boxes its mutexes lazily): take it here, off the audio thread
+        if self.pending.is_none() {
+            self.pending = self.receiver.try_recv();
+        }
         if self.watcher.is_none() {
             self.watcher = Some(Watcher::start(self.params.clone(), self.shared.clone()));
         }
