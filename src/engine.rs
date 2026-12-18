@@ -531,7 +531,8 @@ fn fade_mul(seconds: f32, sample_rate: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::library::{KeyMap, SampleData, ZoneSpec};
+    use crate::library::{KeyMap, PianoData, SampleData, ZoneSpec};
+    use std::sync::Arc;
     use crate::pianos::PianoId;
 
     const SR: f32 = 48_000.0;
@@ -563,6 +564,7 @@ mod tests {
         };
         Piano {
             id: PianoId::Salamander,
+            data: Arc::new(PianoData {
             samples: vec![
                 SampleData::new(&[sine], SR as u32).unwrap(),
                 SampleData::new(&[click], SR as u32).unwrap(),
@@ -572,6 +574,7 @@ mod tests {
             releases: vec![zone(1)],
             release_map: KeyMap::build(&[spec("b")]),
             level: 1.0,
+            }),
         }
     }
 

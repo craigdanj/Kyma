@@ -8,6 +8,7 @@ use crate::pianos::PianoId;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex, Weak};
 
 /// The library's index file.
 pub const MANIFEST: &str = "piano.json";
@@ -228,10 +229,27 @@ impl KeyMap {
     }
 }
 
-/// A piano loaded into memory.
-#[derive(Debug)]
+/// A piano loaded into memory. Plugin instances in one process share the
+/// sample data: a second instance choosing the same piano loads nothing.
+#[derive(Debug, Clone)]
 pub struct Piano {
     pub id: PianoId,
+    pub data: Arc<PianoData>,
+}
+
+impl std::ops::Deref for Piano {
+    type Target = PianoData;
+    fn deref(&self) -> &PianoData {
+        &self.data
+    }
+}
+
+/// Pianos loaded by any instance in this process, while one still uses them.
+static LOADED: Mutex<Vec<(PianoId, Weak<PianoData>)>> = Mutex::new(Vec::new());
+
+/// A piano's samples and key maps.
+#[derive(Debug)]
+pub struct PianoData {
     pub samples: Vec<SampleData>,
     pub zones: Vec<Zone>,
     pub map: KeyMap,
@@ -241,7 +259,7 @@ pub struct Piano {
     pub level: f32,
 }
 
-impl Piano {
+impl PianoData {
     pub fn has_releases(&self) -> bool {
         !self.releases.is_empty()
     }
@@ -268,8 +286,29 @@ impl Progress {
     }
 }
 
-/// Reads a prepared piano from `dir`, decoding its samples on several threads.
+/// The piano `id` from `dir`: shared if another instance has it loaded,
+/// else read from disk.
 pub fn load(id: PianoId, dir: &Path, progress: &Progress) -> Result<Piano, String> {
+    let shared = {
+        let mut loaded = LOADED.lock().unwrap_or_else(|e| e.into_inner());
+        loaded.retain(|(_, w)| w.strong_count() > 0);
+        loaded.iter().find(|(p, _)| *p == id).and_then(|(_, w)| w.upgrade())
+    };
+    if let Some(data) = shared {
+        progress.total.store(1, Ordering::Relaxed);
+        progress.done.store(1, Ordering::Relaxed);
+        return Ok(Piano { id, data });
+    }
+    let data = Arc::new(read(dir, progress)?);
+    LOADED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push((id, Arc::downgrade(&data)));
+    Ok(Piano { id, data })
+}
+
+/// Reads a prepared piano from `dir`, decoding its samples on several threads.
+pub fn read(dir: &Path, progress: &Progress) -> Result<PianoData, String> {
     let manifest = Manifest::read(dir)?;
     // each file once, even if several zones play it
     let mut files: Vec<&str> = manifest
@@ -288,7 +327,7 @@ pub fn load(id: PianoId, dir: &Path, progress: &Progress) -> Result<Piano, Strin
         .clamp(1, 8);
     let next = AtomicU32::new(0);
     let mut slots: Vec<Option<Result<SampleData, String>>> = vec![None; files.len()];
-    let results = std::sync::Mutex::new(&mut slots);
+    let results = Mutex::new(&mut slots);
     std::thread::scope(|s| {
         for _ in 0..threads {
             s.spawn(|| {
@@ -323,8 +362,7 @@ pub fn load(id: PianoId, dir: &Path, progress: &Progress) -> Result<Piano, Strin
             })
             .collect()
     };
-    Ok(Piano {
-        id,
+    Ok(PianoData {
         zones: place(&manifest.zones),
         map: KeyMap::build(&manifest.zones),
         releases: place(&manifest.releases),
