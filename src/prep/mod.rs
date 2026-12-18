@@ -203,7 +203,6 @@ pub fn source_zones(piano: PianoId, src: &Path) -> Result<Vec<SourceZone>, Strin
         PianoId::Maestro => sfz(&["maestro concert grand"], &[]),
         PianoId::UprightKw => sfz(&["uprightpianokw"], &["small"]),
         // the close microphones: the room is Kyma's own
-        PianoId::In162 => sfz(&["close", "piano in 162"], &["pedal"]),
     }
 }
 

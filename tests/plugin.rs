@@ -56,7 +56,6 @@ fn plays_midi_through_process() {
         PianoId::Iowa,
         PianoId::Salamander,
         PianoId::Maestro,
-        PianoId::In162,
     ];
     let Some(id) = order.into_iter().find(|p| p.is_installed()) else {
         eprintln!("no prepared piano: skipped");

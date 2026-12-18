@@ -3,7 +3,7 @@
 #
 #   scripts/fetch-samples.sh [set ...]
 #
-# Sets: salamander iowa upright-kw in162 splendid maestro (default: all).
+# Sets: salamander iowa upright-kw splendid maestro (default: all).
 # Files go to $KYMA_SOURCES, or <data dir>/sources:
 #   macOS  ~/Library/Application Support/Kyma/sources
 #   Linux  ${XDG_DATA_HOME:-~/.local/share}/kyma/sources
@@ -21,7 +21,7 @@ SOURCES="${KYMA_SOURCES:-$DATA/sources}"
 mkdir -p "$SOURCES"
 
 SETS=("$@")
-[ ${#SETS[@]} -eq 0 ] && SETS=(salamander iowa upright-kw in162 splendid maestro)
+[ ${#SETS[@]} -eq 0 ] && SETS=(salamander iowa upright-kw splendid maestro)
 
 say() { printf '\n== %s\n' "$*"; }
 
@@ -118,45 +118,12 @@ fetch_iowa() {
   mv "$tmp" "$SOURCES/iowa" || return 1
 }
 
-fetch_in162() {
-  say "Piano in 162 (Steinway B, Ivy Audio, free for any use) ~4.6 GB, BitTorrent only"
-  done_already in162 && return
-  local zip
-  zip="$(ls "$SOURCES"/*162*sfz*.zip 2>/dev/null | head -1 || true)"
-  if [ -z "$zip" ]; then
-    local magnet="magnet:?xt=urn:btih:4c1609b3098a309a32b6ce848dc3711b5182d9c9&dn=Ivy%20Audio%20-%20Piano%20in%20162%20sfz.zip&tr=udp%3a%2f%2ftracker.opentrackr.org%3a1337%2fannounce&tr=udp%3a%2f%2fopen.demonii.com%3a1337%2fannounce&tr=udp%3a%2f%2ftracker.openbittorrent.com%3a80%2fannounce"
-    if command -v aria2c >/dev/null; then
-      # give up after 30 minutes without finishing
-      aria2c --seed-time=0 --bt-stop-timeout=1800 --enable-dht=true \
-        --dht-entry-point=dht.transmissionbt.com:6881 \
-        --bt-tracker="udp://tracker.opentrackr.org:1337/announce,udp://open.stealth.si:80/announce,udp://tracker.torrent.eu.org:451/announce" \
-        --dir="$SOURCES" "$magnet" || true
-      zip="$(ls "$SOURCES"/*162*sfz*.zip 2>/dev/null | head -1 || true)"
-    fi
-    if [ -z "$zip" ]; then
-      cat >&2 <<EOF
-Piano in 162 is only distributed by BitTorrent (https://ivyaudio.com/Piano-in-162).
-Install aria2 (brew install aria2) and run this again, or download the
-"BitTorrent Download - SFZ" file with any torrent client and put
-"Ivy Audio - Piano in 162 sfz.zip" in:
-  $SOURCES
-EOF
-      return 1
-    fi
-  fi
-  rm -rf "$SOURCES/in162.tmp" && mkdir -p "$SOURCES/in162.tmp"
-  # Ivy Audio warns that some unarchivers damage these files; unzip is fine
-  unzip -q "$zip" -d "$SOURCES/in162.tmp" || return 1
-  mv "$SOURCES/in162.tmp" "$SOURCES/in162" || return 1
-}
-
 status=0
 for set in "${SETS[@]}"; do
   case "$set" in
     salamander) fetch_salamander || status=1 ;;
     iowa) fetch_iowa || status=1 ;;
     upright-kw) fetch_upright_kw || status=1 ;;
-    in162) fetch_in162 || status=1 ;;
     splendid) fetch_splendid || status=1 ;;
     maestro) fetch_maestro || status=1 ;;
     *) echo "unknown set: $set" >&2; status=1 ;;

@@ -1,7 +1,7 @@
 # Kyma
 
 A sampled acoustic piano for macOS, Windows and Linux: a **desktop app** and a
-**CLAP, VST3, LV2 and AU plugin** from the same Rust code. It plays six freely
+**CLAP, VST3, LV2 and AU plugin** from the same Rust code. It plays five freely
 licensed piano sample libraries. Audio, MIDI and plugin formats come from
 [Ichos](../Ichos); the panel is built with [crug](../crug).
 
@@ -10,7 +10,6 @@ licensed piano sample libraries. Audio, MIDI and plugin formats come from
 | Salamander Grand | Yamaha C5 grand | Alexander Holm | CC BY 3.0 |
 | Iowa Steinway | Steinway & Sons Model B | University of Iowa Electronic Music Studios | Free to use |
 | Upright KW | Kawai upright | FreePats | CC0 |
-| Piano in 162 | Steinway Model B | Ivy Audio | Free for any use |
 | Splendid Grand | Steinway grand | AKAI Professional (via sfzinstruments) | Public domain |
 | Maestro Concert Grand | Yamaha CF-3 concert grand | Mats Helgesson | Free (Maestro licence) |
 
@@ -43,21 +42,16 @@ The AU needs CMake (`brew install cmake`). On macOS, `tools/bundle-macos.sh
 ## Get the pianos
 
 ```sh
-scripts/fetch-samples.sh                  # all six, or name some: salamander iowa upright-kw in162 splendid maestro
+scripts/fetch-samples.sh                  # all five, or name some: salamander iowa upright-kw splendid maestro
 cargo run --release --bin kyma-prep    # converts every downloaded one
 cargo run --release --bin kyma-prep -- --list
 ```
 
-`fetch-samples.sh` downloads about 2.5 GB (plus 4.6 GB for Piano in 162) into
+`fetch-samples.sh` downloads about 2.5 GB into
 the data folder's `sources/`: `~/Library/Application Support/Kyma` on macOS,
 `%APPDATA%\Kyma` on Windows, `~/.local/share/kyma` on Linux
 (`KYMA_DATA` overrides it). It resumes interrupted downloads; run it again
 after a failure.
-
-**Piano in 162** is distributed only by BitTorrent. The script uses `aria2c`
-(`brew install aria2`) if you have it, but the torrent has had no peers lately.
-If you get `Ivy Audio - Piano in 162 sfz.zip` some other way, put it in
-`sources/` and run `scripts/fetch-samples.sh in162` to unpack it.
 
 `kyma-prep` reads each library's SFZ (or, for Iowa, its file names) and
 writes `pianos/<name>/piano.json` plus 24-bit FLAC samples. It also:
@@ -110,7 +104,7 @@ the piano choice is saved with presets and DAW projects.
 
 Only each library's default state is used: no pedal-down sample layers,
 sympathetic or string-resonance samples, half-pedalling, round robins,
-alternative tunings or microphone mixes (Piano in 162 uses its close mics).
+alternative tunings or microphone mixes.
 SFZ envelopes and per-region release times are replaced by Kyma's own
 damper model.
 

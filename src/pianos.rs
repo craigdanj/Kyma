@@ -1,4 +1,4 @@
-//! The six pianos Kyma plays, and where their prepared libraries live.
+//! The five pianos Kyma plays, and where their prepared libraries live.
 
 use ichos::params::ParamEnum;
 use std::path::PathBuf;
@@ -9,7 +9,6 @@ pub enum PianoId {
     Salamander,
     Iowa,
     UprightKw,
-    In162,
     Splendid,
     Maestro,
 }
@@ -28,11 +27,10 @@ pub struct PianoInfo {
 }
 
 impl PianoId {
-    pub const ALL: [PianoId; 6] = [
+    pub const ALL: [PianoId; 5] = [
         PianoId::Salamander,
         PianoId::Iowa,
         PianoId::UprightKw,
-        PianoId::In162,
         PianoId::Splendid,
         PianoId::Maestro,
     ];
@@ -62,14 +60,6 @@ impl PianoId {
                 credit: "FreePats",
                 license: "CC0",
                 url: "https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html",
-            },
-            PianoId::In162 => PianoInfo {
-                slug: "in162",
-                name: "Piano in 162",
-                instrument: "Steinway Model B",
-                credit: "Ivy Audio",
-                license: "Free for any use",
-                url: "https://ivyaudio.com/Piano-in-162",
             },
             PianoId::Splendid => PianoInfo {
                 slug: "splendid",
@@ -110,7 +100,6 @@ impl ParamEnum for PianoId {
         "Salamander Grand",
         "Iowa Steinway",
         "Upright KW",
-        "Piano in 162",
         "Splendid Grand",
         "Maestro Concert Grand",
     ];

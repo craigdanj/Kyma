@@ -260,7 +260,7 @@ impl Panel {
         });
     }
 
-    /// The six pianos, the selected one's credits and its loading state.
+    /// The five pianos, the selected one's credits and its loading state.
     fn pianos(&mut self, ui: &mut Ui) {
         let param = &self.params.piano;
         let selected = param.value();

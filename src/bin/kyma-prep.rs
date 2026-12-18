@@ -3,7 +3,7 @@
 //!     kyma-prep [piano ...] [--sources DIR] [--out DIR]
 //!                  [--max-layers N] [--max-seconds S] [--list]
 //!
-//! Pianos are named by their folder (salamander, iowa, upright-kw, in162,
+//! Pianos are named by their folder (salamander, iowa, upright-kw,
 //! splendid, maestro); with none, every downloaded one is prepared.
 
 use kyma::pianos::{PianoId, pianos_dir, sources_dir};
