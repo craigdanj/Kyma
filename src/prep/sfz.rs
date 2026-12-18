@@ -27,6 +27,8 @@ pub struct Region {
     pub rt_decay: f32,
     /// Frames to skip at the start of the sample.
     pub offset: u64,
+    /// A fixed low-pass filter on the region (Hz), if it has one.
+    pub cutoff: Option<f32>,
 }
 
 /// The opcodes in effect for a region, by name.
@@ -40,30 +42,66 @@ fn preprocess(path: &Path, root_dir: &Path, defines: &mut HashMap<String, String
     let raw = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let text = String::from_utf8_lossy(&raw);
     let text = strip_comments(&text);
+    let b = text.as_bytes();
     let mut out = String::with_capacity(text.len());
-    for line in text.lines() {
-        let trimmed = line.trim_start();
-        if let Some(rest) = trimmed.strip_prefix("#define") {
-            let mut parts = rest.split_whitespace();
-            if let (Some(name), Some(value)) = (parts.next(), parts.next()) {
-                defines.insert(name.to_string(), value.to_string());
+    // directives may sit anywhere on a line (`<region> #define $KEY 021
+    // #include "x.txt"`): text between them is expanded with the defines
+    // in force at that point
+    let mut seg = 0;
+    let mut i = 0;
+    while i < b.len() {
+        let at_word = i == 0 || b[i - 1].is_ascii_whitespace() || b[i - 1] == b'>';
+        if b[i] != b'#' || !at_word {
+            i += 1;
+            continue;
+        }
+        let rest = &text[i..];
+        if rest.starts_with("#define") {
+            out.push_str(&expand(&text[seg..i], defines));
+            let (name, after_name) = word(&text, i + "#define".len());
+            let (value, after_value) = word(&text, after_name);
+            if !name.is_empty() {
+                let value = expand(value, defines);
+                defines.insert(name.to_string(), value);
             }
-            continue;
-        }
-        let line = expand(line, defines);
-        let trimmed = line.trim_start();
-        if let Some(rest) = trimmed.strip_prefix("#include") {
-            let name = rest.trim().trim_matches('"');
+            i = after_value;
+            seg = i;
+        } else if rest.starts_with("#include") {
+            out.push_str(&expand(&text[seg..i], defines));
+            let start = i + "#include".len();
+            let open = text[start..].find('"').map(|o| start + o + 1);
+            let close = open.and_then(|o| text[o..].find('"').map(|c| o + c));
+            let (Some(open), Some(close)) = (open, close) else {
+                return Err(format!("{}: bad #include", path.display()));
+            };
+            let name = expand(&text[open..close], defines);
             // relative to the instrument's folder, as players resolve them
-            let inc = root_dir.join(name);
+            let inc = root_dir.join(name.replace('\\', "/"));
+            out.push(' ');
             out.push_str(&preprocess(&inc, root_dir, defines, depth + 1)?);
-            out.push('\n');
-            continue;
+            out.push(' ');
+            i = close + 1;
+            seg = i;
+        } else {
+            i += 1;
         }
-        out.push_str(&line);
-        out.push('\n');
     }
+    out.push_str(&expand(&text[seg..], defines));
     Ok(out)
+}
+
+/// The whitespace-delimited word at or after `from`, and where it ends.
+fn word(text: &str, from: usize) -> (&str, usize) {
+    let b = text.as_bytes();
+    let mut s = from;
+    while s < b.len() && b[s].is_ascii_whitespace() {
+        s += 1;
+    }
+    let mut e = s;
+    while e < b.len() && !b[e].is_ascii_whitespace() {
+        e += 1;
+    }
+    (&text[s..e], e)
 }
 
 fn strip_comments(text: &str) -> String {
@@ -229,6 +267,7 @@ pub fn read(path: &Path) -> Result<Vec<Region>, String> {
     let mut master: Opcodes = HashMap::new();
     let mut group: Opcodes = HashMap::new();
     let mut raw_regions: Vec<Opcodes> = Vec::new();
+    let mut curves: Curves = HashMap::new();
     let mut current = "";
     for (header, ops) in &sections {
         current = header.as_str();
@@ -267,7 +306,22 @@ pub fn read(path: &Path) -> Result<Vec<Region>, String> {
                 raw_regions.push(r);
                 continue;
             }
-            _ => continue, // <curve>, <effect>, …
+            "curve" => {
+                let index = ops.iter().find(|(k, _)| k == "curve_index").and_then(|(_, v)| v.parse().ok());
+                if let Some(index) = index {
+                    let mut points: Vec<(f32, f32)> = ops
+                        .iter()
+                        .filter_map(|(k, v)| {
+                            let x: f32 = k.strip_prefix('v')?.parse().ok()?;
+                            Some((x / 127.0, v.parse().ok()?))
+                        })
+                        .collect();
+                    points.sort_by(|a, b| a.0.total_cmp(&b.0));
+                    curves.insert(index, points);
+                }
+                continue;
+            }
+            _ => continue, // <effect>, …
         };
         for (k, v) in ops {
             target.insert(k.clone(), v.clone());
@@ -287,11 +341,40 @@ pub fn read(path: &Path) -> Result<Vec<Region>, String> {
 
     let mut regions = Vec::new();
     for r in &raw_regions {
-        if let Some(region) = resolve(r, &cc, sw_default, &dir, &default_path, note_offset + 12 * octave_offset) {
+        if let Some(region) = resolve(r, &cc, &curves, sw_default, &dir, &default_path, note_offset + 12 * octave_offset) {
             regions.push(region);
         }
     }
     Ok(regions)
+}
+
+/// `<curve>` definitions: points (x 0..=1, y).
+type Curves = HashMap<u32, Vec<(f32, f32)>>;
+
+/// A modulation curve at `x` (0..=1): a defined `<curve>`, else one of
+/// SFZ's built-in ones.
+fn shape(curves: &Curves, index: u32, x: f32) -> f32 {
+    let x = x.clamp(0.0, 1.0);
+    if let Some(points) = curves.get(&index).filter(|p| !p.is_empty()) {
+        let after = points.iter().position(|p| p.0 >= x).unwrap_or(points.len() - 1);
+        if after == 0 {
+            return points[0].1;
+        }
+        let (a, b) = (points[after - 1], points[after]);
+        if x >= b.0 {
+            return b.1;
+        }
+        return a.1 + (b.1 - a.1) * (x - a.0) / (b.0 - a.0).max(1e-9);
+    }
+    match index {
+        1 => 2.0 * x - 1.0,
+        2 => 1.0 - x,
+        3 => 1.0 - 2.0 * x,
+        4 => x * x,
+        5 => x.sqrt(),
+        6 => (1.0 - x).sqrt(),
+        _ => x,
+    }
 }
 
 fn get_f(r: &Opcodes, name: &str, default: f32) -> f32 {
@@ -299,7 +382,7 @@ fn get_f(r: &Opcodes, name: &str, default: f32) -> f32 {
 }
 
 /// A region in the default state, or `None` if it doesn't play then.
-fn resolve(r: &Opcodes, cc: &HashMap<u32, f32>, sw_default: Option<i32>, dir: &Path, default_path: &str, shift: i32) -> Option<Region> {
+fn resolve(r: &Opcodes, cc: &HashMap<u32, f32>, curves: &Curves, sw_default: Option<i32>, dir: &Path, default_path: &str, shift: i32) -> Option<Region> {
     let sample = r.get("sample")?;
     if sample.starts_with('*') {
         return None; // generated waveforms (*sine, *silence)
@@ -369,9 +452,13 @@ fn resolve(r: &Opcodes, cc: &HashMap<u32, f32>, sw_default: Option<i32>, dir: &P
     // CC modulation at the default controller values
     for (k, v) in r {
         let amount: f32 = v.parse().unwrap_or(0.0);
+        // the controller's value through the modulation's curve
         let at = |prefix: &str| -> Option<f32> {
             let n: u32 = k.strip_prefix(prefix)?.parse().ok()?;
-            Some(cc.get(&n).copied().unwrap_or(0.0) / 127.0)
+            let x = cc.get(&n).copied().unwrap_or(0.0) / 127.0;
+            let curve_key = format!("{}curvecc{n}", prefix.trim_end_matches("oncc"));
+            let index = r.get(&curve_key).and_then(|c| c.parse().ok()).unwrap_or(0);
+            Some(shape(curves, index, x))
         };
         if let Some(x) = at("amp_veltrack_oncc") {
             veltrack += amount * x;
@@ -397,12 +484,29 @@ fn resolve(r: &Opcodes, cc: &HashMap<u32, f32>, sw_default: Option<i32>, dir: &P
         release,
         rt_decay: get_f(r, "rt_decay", 0.0),
         offset: get_f(r, "offset", 0.0).max(0.0) as u64,
+        // only plain low-passes; a cutoff the CCs move isn't fixed
+        cutoff: r
+            .get("cutoff")
+            .and_then(|v| v.parse::<f32>().ok())
+            .filter(|_| r.get("fil_type").is_none_or(|t| t.starts_with("lpf")))
+            .filter(|_| !r.keys().any(|k| k.starts_with("cutoff_oncc") || k.starts_with("cutoff_cc")))
+            .filter(|&c| c > 20.0 && c < 20_000.0),
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn curves() {
+        let mut c = Curves::new();
+        assert_eq!(shape(&c, 2, 0.73), 1.0 - 0.73);
+        assert_eq!(shape(&c, 0, 0.5), 0.5);
+        c.insert(7, vec![(0.0, -0.3), (63.0 / 127.0, 0.0), (1.0, 1.0)]);
+        assert!((shape(&c, 7, 0.0) + 0.3).abs() < 1e-6);
+        assert!((shape(&c, 7, 1.0) - 1.0).abs() < 1e-6);
+    }
 
     #[test]
     fn note_names() {
@@ -459,6 +563,29 @@ mod tests {
         assert!((r[1].root - 60.1).abs() < 1e-5);
         assert!(r[0].veltrack.abs() < 1e-6, "50 - 50 at cc99=127");
         assert!(r[2].release && r[2].rt_decay == 3.0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn directives_mid_line() {
+        let dir = std::env::temp_dir().join(format!("klavion-sfz-inline-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("Data")).unwrap();
+        std::fs::write(dir.join("Data/vel.txt"), "#define $VEL v1\n#define $T 5\n").unwrap();
+        std::fs::write(dir.join("Data/region.txt"), "<region> tune=$T key=60 sample=C4$VEL.flac cutoff=1000\n").unwrap();
+        std::fs::write(dir.join("Data/key.txt"), "sample=k_$KEY.flac key=$KEY\n").unwrap();
+        std::fs::write(
+            dir.join("p.sfz"),
+            "#define $DIR Data\n<group> #include \"$DIR/vel.txt\" lovel=1 hivel=26 #include \"Data/region.txt\"\n\
+             <group> lovel=27\n<region> #define $KEY 062 #include \"Data/key.txt\"\n",
+        )
+        .unwrap();
+        let r = read(&dir.join("p.sfz")).unwrap();
+        assert_eq!(r.len(), 2);
+        assert_eq!(r[0].sample, dir.join("C4v1.flac"));
+        assert_eq!((r[0].lo_vel, r[0].hi_vel, r[0].cutoff), (1, 26, Some(1000.0)));
+        assert!((r[0].root - 59.95).abs() < 1e-5);
+        assert_eq!(r[1].sample, dir.join("k_062.flac"));
+        assert_eq!((r[1].lo_key, r[1].lo_vel, r[1].cutoff), (62, 27, None));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
