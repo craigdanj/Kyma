@@ -1,7 +1,7 @@
 //! A prepared piano library: `piano.json` naming FLAC samples and the keys
 //! and velocities each one plays, and loading it into memory for playback.
 //!
-//! `klavion-prep` writes libraries from the downloaded sources; the plugin
+//! `kyma-prep` writes libraries from the downloaded sources; the plugin
 //! only ever reads this one format.
 
 use crate::pianos::PianoId;
@@ -67,7 +67,7 @@ impl Manifest {
             serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
         if m.format != FORMAT {
             return Err(format!(
-                "{} is format {}, this Klavion reads {FORMAT}: prepare it again",
+                "{} is format {}, this Kyma reads {FORMAT}: prepare it again",
                 path.display(),
                 m.format
             ));

@@ -1,9 +1,9 @@
 //! Plays every piano prepared on this computer (skipping the rest): each
 //! must load, sound at every velocity and stay within full scale.
 
-use klavion::engine::{Engine, Settings};
-use klavion::library::{self, Progress};
-use klavion::pianos::PianoId;
+use kyma::engine::{Engine, Settings};
+use kyma::library::{self, Progress};
+use kyma::pianos::PianoId;
 
 const SR: f32 = 48_000.0;
 
@@ -26,7 +26,7 @@ fn prepared_pianos_play() {
         let load_secs = started.elapsed().as_secs_f32();
         let mut e = Engine::new(SR);
         // the default volume (-6 dB), dry
-        let defaults = klavion::params::PianoParams::default().settings();
+        let defaults = kyma::params::PianoParams::default().settings();
         e.apply(&Settings {
             room: 0.0,
             ..defaults

@@ -1,4 +1,4 @@
-# Klavion
+# Kyma
 
 A sampled acoustic piano for macOS, Windows and Linux: a **desktop app** and a
 **CLAP, VST3, LV2 and AU plugin** from the same Rust code. It plays six freely
@@ -32,26 +32,26 @@ cargo test --release                      # unit tests, plus every prepared pian
 Plugins, with `cargo-ichos` (`cargo install --path ../Ichos/crates/cargo-ichos`):
 
 ```sh
-cargo ichos bundle klavion --release      # target/bundled: .clap .vst3 (.component on macOS, .lv2 on Linux)
-cargo ichos install klavion               # copies them to your plugin folders
-cargo ichos validate klavion              # runs whatever validators you have
+cargo ichos bundle kyma --release      # target/bundled: .clap .vst3 (.component on macOS, .lv2 on Linux)
+cargo ichos install kyma               # copies them to your plugin folders
+cargo ichos validate kyma              # runs whatever validators you have
 ```
 
 The AU needs CMake (`brew install cmake`). On macOS, `tools/bundle-macos.sh
---install` builds `Klavion.app` with its icon in `~/Applications`.
+--install` builds `Kyma.app` with its icon in `~/Applications`.
 
 ## Get the pianos
 
 ```sh
 scripts/fetch-samples.sh                  # all six, or name some: salamander iowa upright-kw in162 splendid maestro
-cargo run --release --bin klavion-prep    # converts every downloaded one
-cargo run --release --bin klavion-prep -- --list
+cargo run --release --bin kyma-prep    # converts every downloaded one
+cargo run --release --bin kyma-prep -- --list
 ```
 
 `fetch-samples.sh` downloads about 2.5 GB (plus 4.6 GB for Piano in 162) into
-the data folder's `sources/`: `~/Library/Application Support/Klavion` on macOS,
-`%APPDATA%\Klavion` on Windows, `~/.local/share/klavion` on Linux
-(`KLAVION_DATA` overrides it). It resumes interrupted downloads; run it again
+the data folder's `sources/`: `~/Library/Application Support/Kyma` on macOS,
+`%APPDATA%\Kyma` on Windows, `~/.local/share/kyma` on Linux
+(`KYMA_DATA` overrides it). It resumes interrupted downloads; run it again
 after a failure.
 
 **Piano in 162** is distributed only by BitTorrent. The script uses `aria2c`
@@ -59,7 +59,7 @@ after a failure.
 If you get `Ivy Audio - Piano in 162 sfz.zip` some other way, put it in
 `sources/` and run `scripts/fetch-samples.sh in162` to unpack it.
 
-`klavion-prep` reads each library's SFZ (or, for Iowa, its file names) and
+`kyma-prep` reads each library's SFZ (or, for Iowa, its file names) and
 writes `pianos/<name>/piano.json` plus 24-bit FLAC samples. It also:
 
 - trims silence before the attack (Iowa) and tails once they sink into the
@@ -111,7 +111,7 @@ the piano choice is saved with presets and DAW projects.
 Only each library's default state is used: no pedal-down sample layers,
 sympathetic or string-resonance samples, half-pedalling, round robins,
 alternative tunings or microphone mixes (Piano in 162 uses its close mics).
-SFZ envelopes and per-region release times are replaced by Klavion's own
+SFZ envelopes and per-region release times are replaced by Kyma's own
 damper model.
 
 ## Validation
@@ -122,6 +122,6 @@ haven't been tried in a DAW yet.
 
 ## Licence
 
-Klavion's code is MIT (see `LICENSE`). The sample libraries keep their own
+Kyma's code is MIT (see `LICENSE`). The sample libraries keep their own
 licences (table above, and [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md)). They
 are downloaded from their publishers and not redistributed here.

@@ -1,6 +1,6 @@
 # Third-party material
 
-Klavion's source code is MIT licensed. It contains no sample audio: the
+Kyma's source code is MIT licensed. It contains no sample audio: the
 libraries below are downloaded from their publishers by
 `scripts/fetch-samples.sh` and converted on your computer. If you redistribute
 prepared pianos, follow each library's own licence.
@@ -16,5 +16,5 @@ prepared pianos, follow each library's own licence.
 
 Rust dependencies (Ichos, crug, egui, serde, claxon, flacenc and their own
 dependencies) keep their licences, as recorded in `Cargo.lock` and their
-crates. Klavion is not affiliated with Yamaha, Steinway & Sons, Kawai, AKAI
+crates. Kyma is not affiliated with Yamaha, Steinway & Sons, Kawai, AKAI
 Professional or any of the recording authors.

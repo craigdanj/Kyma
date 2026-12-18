@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
-# Downloads the source piano sample libraries Klavion is built around.
+# Downloads the source piano sample libraries Kyma is built around.
 #
 #   scripts/fetch-samples.sh [set ...]
 #
 # Sets: salamander iowa upright-kw in162 splendid maestro (default: all).
-# Files go to $KLAVION_SOURCES, or <data dir>/sources:
-#   macOS  ~/Library/Application Support/Klavion/sources
-#   Linux  ${XDG_DATA_HOME:-~/.local/share}/klavion/sources
+# Files go to $KYMA_SOURCES, or <data dir>/sources:
+#   macOS  ~/Library/Application Support/Kyma/sources
+#   Linux  ${XDG_DATA_HOME:-~/.local/share}/kyma/sources
 # Each set gets its own folder. Already-downloaded sets are skipped; delete a
 # set's folder to fetch it again. Then run `cargo run --release --bin
-# klavion-prep` to turn the sources into Klavion's piano libraries.
+# kyma-prep` to turn the sources into Kyma's piano libraries.
 set -euo pipefail
 
 case "$(uname -s)" in
-  Darwin) DATA="$HOME/Library/Application Support/Klavion" ;;
-  MINGW*|MSYS*|CYGWIN*) DATA="${APPDATA:-$HOME/AppData/Roaming}/Klavion" ;;
-  *) DATA="${XDG_DATA_HOME:-$HOME/.local/share}/klavion" ;;
+  Darwin) DATA="$HOME/Library/Application Support/Kyma" ;;
+  MINGW*|MSYS*|CYGWIN*) DATA="${APPDATA:-$HOME/AppData/Roaming}/Kyma" ;;
+  *) DATA="${XDG_DATA_HOME:-$HOME/.local/share}/kyma" ;;
 esac
-SOURCES="${KLAVION_SOURCES:-$DATA/sources}"
+SOURCES="${KYMA_SOURCES:-$DATA/sources}"
 mkdir -p "$SOURCES"
 
 SETS=("$@")

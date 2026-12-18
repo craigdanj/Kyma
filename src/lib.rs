@@ -1,8 +1,8 @@
-//! Klavion: a sampled acoustic piano.
+//! Kyma: a sampled acoustic piano.
 //!
 //! The same code runs as a desktop app (`src/main.rs`) and as a CLAP, VST3,
 //! LV2 and AU plugin; Ichos provides the formats, audio and MIDI, crug the
-//! panel. The pianos are prepared by `klavion-prep` from the downloaded
+//! panel. The pianos are prepared by `kyma-prep` from the downloaded
 //! sample libraries (see `scripts/fetch-samples.sh`).
 
 pub mod engine;
@@ -99,7 +99,7 @@ impl Watcher {
         let stop = Arc::new(AtomicBool::new(false));
         let flag = stop.clone();
         let thread = std::thread::Builder::new()
-            .name("klavion-watcher".into())
+            .name("kyma-watcher".into())
             .spawn(move || {
                 while !flag.load(Ordering::Acquire) {
                     shared.want(params.piano.value());
@@ -121,7 +121,7 @@ impl Drop for Watcher {
 }
 
 #[derive(Debug)]
-pub struct Klavion {
+pub struct Kyma {
     params: Arc<PianoParams>,
     shared: Arc<Shared>,
     receiver: LoadReceiver<Piano>,
@@ -136,7 +136,7 @@ pub struct Klavion {
     status: Arc<Status>,
 }
 
-impl Default for Klavion {
+impl Default for Kyma {
     fn default() -> Self {
         let (loader, receiver) = loader();
         let (tx, rx) = event_queue(512);
@@ -159,7 +159,7 @@ impl Default for Klavion {
     }
 }
 
-impl Klavion {
+impl Kyma {
     pub fn shared(&self) -> Arc<Shared> {
         self.shared.clone()
     }
@@ -212,11 +212,11 @@ impl Klavion {
     }
 }
 
-impl Plugin for Klavion {
+impl Plugin for Kyma {
     const INFO: PluginInfo = PluginInfo {
-        name: "Klavion",
-        vendor: "Klavion",
-        id: "audio.klavion.piano",
+        name: "Kyma",
+        vendor: "Kyma",
+        id: "audio.kyma.piano",
         version: env!("CARGO_PKG_VERSION"),
         ..PluginInfo::instrument()
     };
@@ -271,7 +271,7 @@ impl Plugin for Klavion {
         let frames = buffer.frames();
         let mut channels = buffer.channels_mut();
         let (Some(left), Some(right)) = (channels.next(), channels.next()) else {
-            return ProcessStatus::Error("Klavion needs a stereo output");
+            return ProcessStatus::Error("Kyma needs a stereo output");
         };
         let (left, right) = (&mut left[..frames], &mut right[..frames]);
         self.render(left, right, context.events);
@@ -314,6 +314,6 @@ impl Plugin for Klavion {
     }
 }
 
-ichos::clap::export_clap!(Klavion);
-ichos::vst3::export_vst3!(Klavion);
-ichos::lv2::export_lv2!(Klavion);
+ichos::clap::export_clap!(Kyma);
+ichos::vst3::export_vst3!(Kyma);
+ichos::lv2::export_lv2!(Kyma);

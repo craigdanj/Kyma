@@ -3,9 +3,9 @@
 
 fn main() {
     let mut args = std::env::args().skip(1);
-    let path = args.next().unwrap_or_else(|| "klavion-icon.bmp".into());
+    let path = args.next().unwrap_or_else(|| "kyma-icon.bmp".into());
     let n: u32 = args.next().and_then(|s| s.parse().ok()).unwrap_or(1024);
-    let rgba = klavion::ui::icon::rgba(n);
+    let rgba = kyma::ui::icon::rgba(n);
     let size = 14 + 40 + n * n * 4;
     let mut out = Vec::with_capacity(size as usize);
     out.extend_from_slice(b"BM");

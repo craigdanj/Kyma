@@ -4,8 +4,8 @@
 use ichos::params::{Param, ParamEnum};
 use ichos::prelude::*;
 use ichos::{LoadStatus, OfflineRender, render_offline};
-use klavion::Klavion;
-use klavion::pianos::PianoId;
+use kyma::Kyma;
+use kyma::pianos::PianoId;
 use std::time::{Duration, Instant};
 
 fn rms(x: &[f32]) -> f32 {
@@ -62,7 +62,7 @@ fn plays_midi_through_process() {
         eprintln!("no prepared piano: skipped");
         return;
     };
-    let mut plugin = Klavion::default();
+    let mut plugin = Kyma::default();
     let params = plugin.params();
     params
         .piano

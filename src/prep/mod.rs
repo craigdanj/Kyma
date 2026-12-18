@@ -1,8 +1,8 @@
-//! Turns a downloaded source library into a Klavion piano: reads its SFZ
+//! Turns a downloaded source library into a Kyma piano: reads its SFZ
 //! (or, for the Iowa set, its file names), trims each sample's silence and
 //! inaudible tail, and writes 24-bit FLAC files and a `piano.json`.
 //!
-//! Used by the `klavion-prep` tool; the plugin never runs this.
+//! Used by the `kyma-prep` tool; the plugin never runs this.
 
 pub mod aiff;
 pub mod sfz;
@@ -186,7 +186,7 @@ pub fn source_zones(piano: PianoId, src: &Path) -> Result<Vec<SourceZone>, Strin
     match piano {
         PianoId::Iowa => iowa_zones(src),
         // its release group mixes key-up noises with sympathetic string
-        // resonances (harm*); Klavion's key noise is the former
+        // resonances (harm*); Kyma's key noise is the former
         PianoId::Salamander => Ok(sfz(&["salamander grand piano v3"], &[])?
             .into_iter()
             .filter(|z| {
@@ -202,7 +202,7 @@ pub fn source_zones(piano: PianoId, src: &Path) -> Result<Vec<SourceZone>, Strin
         PianoId::Splendid => sfz(&["splendid grand piano"], &[]),
         PianoId::Maestro => sfz(&["maestro concert grand"], &[]),
         PianoId::UprightKw => sfz(&["uprightpianokw"], &["small"]),
-        // the close microphones: the room is Klavion's own
+        // the close microphones: the room is Kyma's own
         PianoId::In162 => sfz(&["close", "piano in 162"], &["pedal"]),
     }
 }

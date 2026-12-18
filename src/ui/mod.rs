@@ -83,7 +83,7 @@ impl Panel {
         status: Arc<Status>,
         tx: Arc<Mutex<EventSender>>,
     ) -> Self {
-        let library = PresetLibrary::new(&crate::Klavion::INFO, Vec::new());
+        let library = PresetLibrary::new(&crate::Kyma::INFO, Vec::new());
         Self {
             params,
             shared,
@@ -243,11 +243,11 @@ impl Panel {
             p.text(
                 r.left_center() + Vec2::new(1.5, 1.5),
                 Align2::LEFT_CENTER,
-                "KLAVION",
+                "KYMA",
                 font.clone(),
                 Color32::from_black_alpha(170),
             );
-            p.text(r.left_center(), Align2::LEFT_CENTER, "KLAVION", font, GOLD);
+            p.text(r.left_center(), Align2::LEFT_CENTER, "KYMA", font, GOLD);
             ui.label(
                 RichText::new("SAMPLED PIANO")
                     .size(11.0)
@@ -339,9 +339,9 @@ impl Panel {
                 let slug = info.slug;
                 ui.label(
                     RichText::new(format!(
-                        "Download and prepare it from the Klavion folder:\n\
+                        "Download and prepare it from the Kyma folder:\n\
                          scripts/fetch-samples.sh {slug}\n\
-                         cargo run --release --bin klavion-prep {slug}"
+                         cargo run --release --bin kyma-prep {slug}"
                     ))
                     .monospace()
                     .size(11.0)

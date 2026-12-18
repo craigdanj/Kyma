@@ -1,19 +1,19 @@
-//! Prepares Klavion's pianos from the downloaded source libraries.
+//! Prepares Kyma's pianos from the downloaded source libraries.
 //!
-//!     klavion-prep [piano ...] [--sources DIR] [--out DIR]
+//!     kyma-prep [piano ...] [--sources DIR] [--out DIR]
 //!                  [--max-layers N] [--max-seconds S] [--list]
 //!
 //! Pianos are named by their folder (salamander, iowa, upright-kw, in162,
 //! splendid, maestro); with none, every downloaded one is prepared.
 
-use klavion::pianos::{PianoId, pianos_dir, sources_dir};
-use klavion::prep::{Options, prepare};
+use kyma::pianos::{PianoId, pianos_dir, sources_dir};
+use kyma::prep::{Options, prepare};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
 fn usage() -> ExitCode {
     eprintln!(
-        "usage: klavion-prep [piano ...] [--sources DIR] [--out DIR] [--max-layers N] [--max-seconds S] [--list]\n\
+        "usage: kyma-prep [piano ...] [--sources DIR] [--out DIR] [--max-layers N] [--max-seconds S] [--list]\n\
          pianos: {}",
         PianoId::ALL.map(|p| p.info().slug).join(", ")
     );
@@ -64,7 +64,7 @@ fn main() -> ExitCode {
         for p in PianoId::ALL {
             let i = p.info();
             let src = sources.join(i.slug).is_dir();
-            let ready = out.join(i.slug).join(klavion::library::MANIFEST).is_file();
+            let ready = out.join(i.slug).join(kyma::library::MANIFEST).is_file();
             println!(
                 "{:<11} {:<22} source: {:<10} prepared: {}",
                 i.slug,

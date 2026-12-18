@@ -584,7 +584,7 @@ mod tests {
 
     #[test]
     fn reads_an_instrument() {
-        let dir = std::env::temp_dir().join(format!("klavion-sfz-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("kyma-sfz-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("Data")).unwrap();
         std::fs::write(
             dir.join("Data/layers.txt"),
@@ -619,7 +619,7 @@ mod tests {
 
     #[test]
     fn directives_mid_line() {
-        let dir = std::env::temp_dir().join(format!("klavion-sfz-inline-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("kyma-sfz-inline-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("Data")).unwrap();
         std::fs::write(dir.join("Data/vel.txt"), "#define $VEL v1\n#define $T 5\n").unwrap();
         std::fs::write(

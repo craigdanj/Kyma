@@ -1,27 +1,27 @@
 [package]
-name = "klavion"
+name = "kyma"
 version = "0.1.0"
 edition = "2024"
-description = "Klavion: a sampled acoustic piano, as a desktop app and a CLAP, VST3, LV2 and AU plugin"
+description = "Kyma: a sampled acoustic piano, as a desktop app and a CLAP, VST3, LV2 and AU plugin"
 license = "MIT"
-default-run = "klavion"
+default-run = "kyma"
 
 # Stand-alone project (not part of the Ichos or crug workspaces).
 [workspace]
 
 [lib]
-name = "klavion"
+name = "kyma"
 path = "src/lib.rs"
 # cdylib: the CLAP/VST3/LV2 plugin (`cargo ichos bundle`); rlib: the app, tools and tests.
 crate-type = ["cdylib", "rlib"]
 
 [[bin]]
-name = "klavion"
+name = "kyma"
 path = "src/main.rs"
 
 [[bin]]
-name = "klavion-prep"
-path = "src/bin/klavion-prep.rs"
+name = "kyma-prep"
+path = "src/bin/kyma-prep.rs"
 
 [dependencies]
 ichos = { path = "../Ichos/crates/ichos", features = ["clap", "vst3", "lv2"] }
@@ -38,9 +38,9 @@ lto = "thin"
 codegen-units = 1
 
 [package.metadata.ichos]
-name = "Klavion"
-id = "audio.klavion.piano"
-vendor = "Klavion"
+name = "Kyma"
+id = "audio.kyma.piano"
+vendor = "Kyma"
 au-type = "aumu"
-au-subtype = "Klvn"
-au-manufacturer = "Klvn"
+au-subtype = "Kyma"
+au-manufacturer = "Kyma"

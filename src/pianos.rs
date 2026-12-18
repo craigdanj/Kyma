@@ -1,4 +1,4 @@
-//! The six pianos Klavion plays, and where their prepared libraries live.
+//! The six pianos Kyma plays, and where their prepared libraries live.
 
 use ichos::params::ParamEnum;
 use std::path::PathBuf;
@@ -122,10 +122,10 @@ impl ParamEnum for PianoId {
     }
 }
 
-/// Klavion's data folder: `$KLAVION_DATA`, or the system's per-user
+/// Kyma's data folder: `$KYMA_DATA`, or the system's per-user
 /// application data folder.
 pub fn data_dir() -> PathBuf {
-    if let Some(dir) = std::env::var_os("KLAVION_DATA").filter(|d| !d.is_empty()) {
+    if let Some(dir) = std::env::var_os("KYMA_DATA").filter(|d| !d.is_empty()) {
         return PathBuf::from(dir);
     }
     let home = || {
@@ -134,18 +134,18 @@ pub fn data_dir() -> PathBuf {
             .unwrap_or_default()
     };
     if cfg!(target_os = "macos") {
-        home().join("Library/Application Support/Klavion")
+        home().join("Library/Application Support/Kyma")
     } else if cfg!(windows) {
         std::env::var_os("APPDATA")
             .map(PathBuf::from)
             .unwrap_or_else(home)
-            .join("Klavion")
+            .join("Kyma")
     } else {
         std::env::var_os("XDG_DATA_HOME")
             .filter(|d| !d.is_empty())
             .map(PathBuf::from)
             .unwrap_or_else(|| home().join(".local/share"))
-            .join("klavion")
+            .join("kyma")
     }
 }
 
@@ -156,7 +156,7 @@ pub fn pianos_dir() -> PathBuf {
 
 /// Downloaded source libraries (see `scripts/fetch-samples.sh`).
 pub fn sources_dir() -> PathBuf {
-    std::env::var_os("KLAVION_SOURCES")
+    std::env::var_os("KYMA_SOURCES")
         .filter(|d| !d.is_empty())
         .map(PathBuf::from)
         .unwrap_or_else(|| data_dir().join("sources"))
