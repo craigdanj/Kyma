@@ -64,7 +64,7 @@ fn main() -> ExitCode {
         for p in PianoId::ALL {
             let i = p.info();
             let src = sources.join(i.slug).is_dir();
-            let ready = out.join(i.slug).join(kyma::library::MANIFEST).is_file();
+            let ready = ichos::sampler::library::Manifest::exists(&out.join(i.slug));
             println!(
                 "{:<11} {:<22} source: {:<10} prepared: {}",
                 i.slug,

@@ -54,7 +54,8 @@ the data folder's `sources/`: `~/Library/Application Support/Kyma` on macOS,
 after a failure.
 
 `kyma-prep` reads each library's SFZ (or, for Iowa, its file names) and
-writes `pianos/<name>/piano.json` plus 24-bit FLAC samples. It also:
+writes `pianos/<name>/instrument.json` plus 24-bit FLAC samples, using
+Ichos's sample-prep tools (`ichos::sampler::prep`). It also:
 
 - trims silence before the attack (Iowa) and tails once they sink into the
   recording's noise, at most 24 s for A0 and shorter higher up;
@@ -88,16 +89,19 @@ the piano choice is saved with presets and DAW projects.
 
 ## How it works
 
-- `src/library.rs`: the prepared-library format, a key × velocity map, and a
-  multi-threaded loader that keeps samples as 16-bit integers.
-- `src/engine.rs`: up to 160 voices with cubic interpolation, dampers,
+- Sample handling comes from Ichos's `sampler` feature (`ichos::sampler`):
+  the SFZ reader, the library format and its shared multi-threaded loader,
+  16-bit samples with cubic interpolation, and sample prep. AIFF reading is
+  in `ichos::io`.
+- `src/library.rs`: a loaded piano (its id and shared `Library`).
+- `src/engine.rs`: up to 160 voices, dampers,
   sustain/sostenuto/soft pedals, restrike fades, release noises that fade with
   hold time, then tone, width, reverb and volume.
 - `src/lib.rs`: the Ichos plugin. A watcher thread loads whichever piano the
   parameter selects, so automation and project recall work with no editor open.
-- `src/prep/`: the SFZ reader (`#define`/`#include` anywhere on a line, header
-  inheritance, CC, keyswitch and round-robin conditions at their defaults,
-  modulation curves, fixed low-pass cutoffs), an AIFF reader and the converter.
+- `src/prep/`: what's particular to each piano's download: which SFZ
+  instrument to use, the Iowa set's file names, and leaving out Salamander's
+  string-resonance samples.
 - `src/ui/`: the crug panel and the app icon (drawn in code).
 
 ### Not modelled

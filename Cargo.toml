@@ -24,10 +24,8 @@ name = "kyma-prep"
 path = "src/bin/kyma-prep.rs"
 
 [dependencies]
-ichos = { path = "../Ichos/crates/ichos", features = ["clap", "vst3", "lv2"] }
+ichos = { path = "../Ichos/crates/ichos", features = ["clap", "vst3", "lv2", "sampler"] }
 crug = { path = "../crug" }
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
 
 [profile.dev]
 # sample playback is unusably slow unoptimised; keep debug info but optimise.

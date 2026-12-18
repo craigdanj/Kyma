@@ -84,14 +84,14 @@ impl PianoId {
         Self::ALL.into_iter().find(|p| p.info().slug == slug)
     }
 
-    /// Where this piano's prepared library is (`piano.json` and its samples).
+    /// Where this piano's prepared library is (`instrument.json` and its samples).
     pub fn dir(self) -> PathBuf {
         pianos_dir().join(self.info().slug)
     }
 
     /// Whether its prepared library is there.
     pub fn is_installed(self) -> bool {
-        self.dir().join(crate::library::MANIFEST).is_file()
+        ichos::sampler::library::Manifest::exists(&self.dir())
     }
 }
 

@@ -502,9 +502,8 @@ impl Engine {
 
 /// Sample frames per output frame for `zone` playing `key`.
 fn step(piano: &Piano, zone: &Zone, key: u8, tune: f32, sample_rate: f32) -> f64 {
-    let rate = piano.samples[zone.sample as usize].rate;
-    let semis = key as f32 + tune - zone.root;
-    f64::from((semis / 12.0).exp2() * rate / sample_rate)
+    let rate = piano.samples[zone.sample as usize].sample_rate();
+    ichos::sampler::playback_step(zone.root, key as f32 + tune, rate, sample_rate as f64)
 }
 
 /// Velocity tracking within a sample's layer, SFZ style: `veltrack` of 1
@@ -531,8 +530,9 @@ fn fade_mul(seconds: f32, sample_rate: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::library::{KeyMap, PianoData, SampleData, ZoneSpec};
+    use crate::library::Library;
     use crate::pianos::PianoId;
+    use ichos::sampler::{KeyMap, SampleData};
     use std::sync::Arc;
 
     const SR: f32 = 48_000.0;
@@ -546,17 +546,7 @@ mod tests {
         let click: Vec<f32> = (0..2_000)
             .map(|i| if i % 50 < 25 { 0.1 } else { -0.1 })
             .collect();
-        let spec = |file: &str| ZoneSpec {
-            file: file.into(),
-            root: 69.0,
-            lo_key: 0,
-            hi_key: 127,
-            lo_vel: 1,
-            hi_vel: 127,
-            gain_db: 0.0,
-            veltrack: 1.0,
-            rt_decay: 0.0,
-        };
+        let everywhere = || KeyMap::new([(0..=127, 1..=127)]);
         let zone = |sample| Zone {
             sample,
             root: 69.0,
@@ -566,15 +556,15 @@ mod tests {
         };
         Piano {
             id: PianoId::Salamander,
-            data: Arc::new(PianoData {
+            data: Arc::new(Library {
                 samples: vec![
-                    SampleData::new(&[sine], SR as u32).unwrap(),
-                    SampleData::new(&[click], SR as u32).unwrap(),
+                    SampleData::new(&[sine], SR as f64),
+                    SampleData::new(&[click], SR as f64),
                 ],
                 zones: vec![zone(0)],
-                map: KeyMap::build(&[spec("a")]),
+                map: everywhere(),
                 releases: vec![zone(1)],
-                release_map: KeyMap::build(&[spec("b")]),
+                release_map: everywhere(),
                 level: 1.0,
             }),
         }
