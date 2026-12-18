@@ -25,14 +25,20 @@ SETS=("$@")
 
 say() { printf '\n== %s\n' "$*"; }
 
+# curl that resumes partial files and retries dropped connections.
+fetch() { curl -fL --retry 8 --retry-all-errors --retry-delay 3 -C - -o "$1" "$2"; }
+
 # A GitHub repository's master branch as a zip, unpacked into $1.
 github_zip() {
   local dir="$1" repo="$2"
   local zip="$SOURCES/$dir.zip"
-  curl -fL --retry 3 -o "$zip" "https://codeload.github.com/$repo/zip/refs/heads/master"
+  # codeload doesn't resume ranges reliably: start over on failure
+  rm -f "$zip"
+  curl -fL --retry 8 --retry-all-errors --retry-delay 3 -o "$zip" \
+    "https://codeload.github.com/$repo/zip/refs/heads/master" || return 1
   rm -rf "$SOURCES/$dir.tmp" && mkdir -p "$SOURCES/$dir.tmp"
-  unzip -q "$zip" -d "$SOURCES/$dir.tmp"
-  mv "$SOURCES/$dir.tmp" "$SOURCES/$dir"
+  unzip -q "$zip" -d "$SOURCES/$dir.tmp" || return 1
+  mv "$SOURCES/$dir.tmp" "$SOURCES/$dir" || return 1
   rm -f "$zip"
 }
 
@@ -63,21 +69,21 @@ fetch_upright_kw() {
   say "Upright Piano KW (Kawai upright, FreePats, CC0) ~35 MB"
   done_already upright-kw && return
   local archive="$SOURCES/upright-kw.7z"
-  curl -fL --retry 3 -o "$archive" \
-    "https://freepats.zenvoid.org/Piano/UprightPianoKW/UprightPianoKW-SFZ+FLAC-20220221.7z"
+  fetch "$archive" \
+    "https://freepats.zenvoid.org/Piano/UprightPianoKW/UprightPianoKW-SFZ+FLAC-20220221.7z" || return 1
   rm -rf "$SOURCES/upright-kw.tmp" && mkdir -p "$SOURCES/upright-kw.tmp"
   # bsdtar (macOS tar, libarchive) reads 7-Zip; otherwise use 7z/7zz
   if tar --version 2>/dev/null | grep -q bsdtar; then
-    tar -xf "$archive" -C "$SOURCES/upright-kw.tmp"
+    tar -xf "$archive" -C "$SOURCES/upright-kw.tmp" || return 1
   elif command -v 7zz >/dev/null; then
-    7zz x -y -o"$SOURCES/upright-kw.tmp" "$archive" >/dev/null
+    7zz x -y -o"$SOURCES/upright-kw.tmp" "$archive" >/dev/null || return 1
   elif command -v 7z >/dev/null; then
-    7z x -y -o"$SOURCES/upright-kw.tmp" "$archive" >/dev/null
+    7z x -y -o"$SOURCES/upright-kw.tmp" "$archive" >/dev/null || return 1
   else
     echo "need bsdtar, 7zz or 7z to unpack $archive" >&2
     return 1
   fi
-  mv "$SOURCES/upright-kw.tmp" "$SOURCES/upright-kw"
+  mv "$SOURCES/upright-kw.tmp" "$SOURCES/upright-kw" || return 1
   rm -f "$archive"
 }
 
@@ -87,17 +93,29 @@ fetch_iowa() {
   local base="https://theremin.music.uiowa.edu"
   local tmp="$SOURCES/iowa.tmp"
   mkdir -p "$tmp"
-  curl -fsL "$base/MISpiano.html" \
+  local failed=0
+  local list
+  list="$(curl -fsL --retry 5 "$base/MISpiano.html")" || return 1
+  printf '%s' "$list" \
     | grep -oE 'href="[^"]+\.aiff"' | sed -e 's/^href="//' -e 's/"$//' | sort -u \
-    | while read -r path; do
-        local name="${path##*/}"
-        [ -s "$tmp/$name" ] && continue
-        echo "  $name"
-        curl -fsL --retry 3 -o "$tmp/$name.part" "$base/${path// /%20}" \
-          && mv "$tmp/$name.part" "$tmp/$name" \
-          || { echo "  (failed: $name)"; rm -f "$tmp/$name.part"; }
-      done
-  mv "$tmp" "$SOURCES/iowa"
+    > "$tmp/files.txt"
+  while read -r path; do
+    local name="${path##*/}"
+    [ -s "$tmp/$name" ] && continue
+    echo "  $name"
+    if fetch "$tmp/$name.part" "$base/${path// /%20}" 2>/dev/null; then
+      mv "$tmp/$name.part" "$tmp/$name"
+    else
+      echo "  (failed: $name)"
+      failed=1
+    fi
+  done < "$tmp/files.txt"
+  if [ $failed -ne 0 ]; then
+    echo "some Iowa files failed; run again to fetch the rest" >&2
+    return 1
+  fi
+  rm -f "$tmp/files.txt"
+  mv "$tmp" "$SOURCES/iowa" || return 1
 }
 
 fetch_in162() {
@@ -108,7 +126,8 @@ fetch_in162() {
   if [ -z "$zip" ]; then
     local magnet="magnet:?xt=urn:btih:4c1609b3098a309a32b6ce848dc3711b5182d9c9&dn=Ivy%20Audio%20-%20Piano%20in%20162%20sfz.zip&tr=udp%3a%2f%2ftracker.opentrackr.org%3a1337%2fannounce&tr=udp%3a%2f%2fopen.demonii.com%3a1337%2fannounce&tr=udp%3a%2f%2ftracker.openbittorrent.com%3a80%2fannounce"
     if command -v aria2c >/dev/null; then
-      aria2c --seed-time=0 --dir="$SOURCES" "$magnet"
+      # give up after 30 minutes without finishing
+      aria2c --seed-time=0 --bt-stop-timeout=1800 --dir="$SOURCES" "$magnet" || true
       zip="$(ls "$SOURCES"/*162*sfz*.zip 2>/dev/null | head -1 || true)"
     fi
     if [ -z "$zip" ]; then
@@ -124,8 +143,8 @@ EOF
   fi
   rm -rf "$SOURCES/in162.tmp" && mkdir -p "$SOURCES/in162.tmp"
   # Ivy Audio warns that some unarchivers damage these files; unzip is fine
-  unzip -q "$zip" -d "$SOURCES/in162.tmp"
-  mv "$SOURCES/in162.tmp" "$SOURCES/in162"
+  unzip -q "$zip" -d "$SOURCES/in162.tmp" || return 1
+  mv "$SOURCES/in162.tmp" "$SOURCES/in162" || return 1
 }
 
 status=0
