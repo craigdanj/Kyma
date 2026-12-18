@@ -18,7 +18,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 /// Window size.
-pub const SIZE: (u32, u32) = (1180, 660);
+pub const SIZE: (u32, u32) = (1180, 640);
 
 /// Accents: warm ivory-gold for the piano, blue for the room, green for
 /// the pedals.
@@ -202,19 +202,25 @@ impl Panel {
         ui.painter().rect_filled(rect, 0.0, theme.palette.background);
         ui.spacing_mut().item_spacing = Vec2::new(12.0, 12.0);
 
+        // the chassis' own margins sit outside the width it's given
+        let inner = ui.available_width() - 2.0 * 18.0 - 4.0;
         Chassis::new().margin(18).radius(24.0).show(ui, |ui| {
-            ui.set_width(ui.available_width() - 6.0);
+            ui.set_width(inner);
             self.header(ui);
             ui.horizontal_top(|ui| {
                 self.pianos(ui);
                 ui.vertical(|ui| {
+                    // knob modules on the left, the narrower ones filling the rest
+                    let gap = ui.spacing().item_spacing.x;
+                    let wide = 4.0 * 66.0 + 2.0 * 16.0;
+                    let rest = (ui.available_width() - wide - gap - 2.0 * 16.0 - 4.0).max(120.0);
                     ui.horizontal_top(|ui| {
-                        self.touch(ui);
-                        self.tuning(ui);
+                        self.touch(ui, wide);
+                        self.tuning(ui, rest);
                     });
                     ui.horizontal_top(|ui| {
-                        self.sound(ui);
-                        self.output(ui);
+                        self.sound(ui, wide);
+                        self.output(ui, rest);
                     });
                 });
             });
@@ -261,7 +267,8 @@ impl Panel {
                     let mut on = p == selected;
                     let installed = p.is_installed();
                     let accent = if installed { GOLD } else { RED };
-                    let label = p.info().name.replace(' ', "\n");
+                    // two lines: the first word, then the rest
+                    let label = p.info().name.replacen(' ', "\n", 1);
                     let r = ui.add(
                         PillButton::toggle(label, &mut on)
                             .accent(accent)
@@ -330,9 +337,10 @@ impl Panel {
         });
     }
 
-    fn touch(&mut self, ui: &mut Ui) {
+    fn touch(&mut self, ui: &mut Ui, width: f32) {
         let p = self.params.clone();
         Module::new("TOUCH").show(ui, |ui| {
+            ui.set_width(width);
             ui.horizontal(|ui| {
                 knob(ui, &p.dynamics, "DYNAMICS", GOLD, false);
                 knob(ui, &p.touch, "TOUCH", GOLD, false);
@@ -342,9 +350,10 @@ impl Panel {
         });
     }
 
-    fn tuning(&mut self, ui: &mut Ui) {
+    fn tuning(&mut self, ui: &mut Ui, width: f32) {
         let p = self.params.clone();
         Module::new("TUNING").show(ui, |ui| {
+            ui.set_width(width);
             ui.horizontal(|ui| {
                 knob(ui, &p.a4, "A4", GOLD, false);
                 knob_int(ui, &p.transpose, "TRANSPOSE", GOLD);
@@ -352,9 +361,10 @@ impl Panel {
         });
     }
 
-    fn sound(&mut self, ui: &mut Ui) {
+    fn sound(&mut self, ui: &mut Ui, width: f32) {
         let p = self.params.clone();
         Module::new("SOUND").show(ui, |ui| {
+            ui.set_width(width);
             ui.horizontal(|ui| {
                 let tone = |v: f32| {
                     if v.abs() < 0.02 {
@@ -373,10 +383,11 @@ impl Panel {
         });
     }
 
-    fn output(&mut self, ui: &mut Ui) {
+    fn output(&mut self, ui: &mut Ui, width: f32) {
         let p = self.params.clone();
         let (l, r) = self.meter;
         Module::new("OUTPUT").show(ui, |ui| {
+            ui.set_width(width);
             ui.horizontal_top(|ui| {
                 knob(ui, &p.volume, "VOLUME", GOLD, false);
                 let to_meter = |x: f32| ((20.0 * x.max(1e-6).log10() + 48.0) / 54.0).clamp(0.0, 1.0);
