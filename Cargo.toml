@@ -24,7 +24,7 @@ name = "kyma-prep"
 path = "src/bin/kyma-prep.rs"
 
 [dependencies]
-ichos = { path = "../Ichos/crates/ichos", features = ["clap", "vst3", "lv2", "sampler"] }
+ichos = { path = "../Ichos/crates/ichos", features = ["clap", "vst3", "lv2", "sampler", "vello"] }
 crug = { path = "../crug" }
 
 [profile.dev]

@@ -1,8 +1,8 @@
 //! Kyma: a sampled acoustic piano.
 //!
 //! The same code runs as a desktop app (`src/main.rs`) and as a CLAP, VST3,
-//! LV2 and AU plugin; Ichos provides the formats, audio and MIDI, crug the
-//! panel. The pianos are prepared by `kyma-prep` from the downloaded
+//! LV2 and AU plugin; Ichos provides the formats, audio and MIDI and the
+//! Vello panel, crug the fallback panel. The pianos are prepared by `kyma-prep` from the downloaded
 //! sample libraries (see `scripts/fetch-samples.sh`).
 
 pub mod engine;
@@ -300,12 +300,21 @@ impl Plugin for Kyma {
     }
 
     fn editor(&mut self) -> Option<Box<dyn Editor>> {
-        Some(ui::editor(ui::Panel::new(
+        let fallback = ui::editor(ui::Panel::new(
             self.params.clone(),
             self.shared.clone(),
             self.status.clone(),
             self.keyboard_tx.clone(),
-        )))
+        ));
+        Some(ui::vello::editor(
+            ui::vello::Panel::new(
+                self.params.clone(),
+                self.shared.clone(),
+                self.status.clone(),
+                self.keyboard_tx.clone(),
+            ),
+            fallback,
+        ))
     }
 }
 

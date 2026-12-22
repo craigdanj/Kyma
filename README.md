@@ -3,7 +3,10 @@
 A sampled acoustic piano for macOS, Windows and Linux: a **desktop app** and a
 **CLAP, VST3, LV2 and AU plugin** from the same Rust code. It plays five freely
 licensed piano sample libraries. Audio, MIDI and plugin formats come from
-[Ichos](../Ichos); the panel is built with [crug](../crug).
+[Ichos](../Ichos). The panel is drawn on the GPU with Ichos's Vello widgets;
+where the GPU can't be used, or with `ICHOS_GUI=egui`, a [crug](../crug)
+panel opens instead. The window is resizable: drag its corner and the whole
+panel scales to fit, keeping its shape, down to 75% of its full size.
 
 | Piano | Instrument | Recorded by | Licence |
 |---|---|---|---|
@@ -102,7 +105,10 @@ the piano choice is saved with presets and DAW projects.
 - `src/prep/`: what's particular to each piano's download: which SFZ
   instrument to use, the Iowa set's file names, and leaving out Salamander's
   string-resonance samples.
-- `src/ui/`: the crug panel and the app icon (drawn in code).
+- `src/ui/vello.rs`: the panel, drawn with Vello. `cargo test editor_snapshot
+  -- --ignored` draws it to `target/kyma-editor.png`.
+- `src/ui/mod.rs`: the crug panel it falls back to, and the app icon (drawn
+  in code) in `src/ui/icon.rs`.
 
 ### Not modelled
 

@@ -1,7 +1,9 @@
-//! The piano's front panel, built with crug.
+//! The piano's front panel built with crug, opened where the Vello panel
+//! in [`vello`] can't run (no usable GPU, or `ICHOS_GUI=egui`).
 
 pub mod controls;
 pub mod icon;
+pub mod vello;
 
 use crate::Shared;
 use crate::params::PianoParams;
