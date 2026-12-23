@@ -217,6 +217,11 @@ impl Panel {
             let r = PillButton::toggle(short_name(p), &mut on)
                 .accent(accent)
                 .size(Vec2::new(w, h))
+                .tooltip(if p.is_installed() {
+                    "Play this piano"
+                } else {
+                    "Not installed yet: click for how to fetch its samples"
+                })
                 .show(ui, at);
             if r.clicked && p != selected {
                 let n = p.index() as f32 / (PianoId::ALL.len() - 1) as f32;
@@ -294,6 +299,7 @@ impl Panel {
             }
             if PillButton::new("CHECK AGAIN")
                 .accent(GOLD)
+                .tooltip("Look for the samples again once you've fetched them")
                 .show(ui, Pos2::new(body.left(), y + 2.0))
                 .clicked
             {
@@ -309,10 +315,26 @@ impl Panel {
             ui,
             module.body,
             &[
-                (&p.dynamics, "DYNAMICS"),
-                (&p.touch, "TOUCH"),
-                (&p.damper, "DAMPERS"),
-                (&p.release_noise, "KEY NOISE"),
+                (
+                    &p.dynamics,
+                    "DYNAMICS",
+                    "How far apart soft and loud notes are in level",
+                ),
+                (
+                    &p.touch,
+                    "TOUCH",
+                    "The velocity curve: turn left for a light touch that plays loud easily, right for a heavy one",
+                ),
+                (
+                    &p.damper,
+                    "DAMPERS",
+                    "How quickly notes stop when you let go of the keys",
+                ),
+                (
+                    &p.release_noise,
+                    "KEY NOISE",
+                    "The sound of the keys and dampers coming back up",
+                ),
             ],
             GOLD,
         );
@@ -326,12 +348,14 @@ impl Panel {
             .arc(true)
             .accent(GOLD)
             .label("A4")
+            .tooltip("Concert pitch: the frequency of the A above middle C")
             .show_labelled(ui, cells[0]);
         Knob::new(&p.transpose)
             .arc(true)
             .bipolar()
             .accent(GOLD)
             .label("TRANSPOSE")
+            .tooltip("Shifts everything you play by semitones")
             .show_labelled(ui, cells[1]);
     }
 
@@ -344,6 +368,7 @@ impl Panel {
             .bipolar()
             .accent(BLUE)
             .label("TONE")
+            .tooltip("Darker to the left, brighter to the right")
             .formatter(|v| {
                 if v.abs() < 0.02 {
                     "NEUTRAL".to_string()
@@ -354,10 +379,10 @@ impl Panel {
                 }
             })
             .show_labelled(ui, cells[0]);
-        for ((param, label), cell) in [
-            (&p.width, "WIDTH"),
-            (&p.room, "ROOM"),
-            (&p.room_size, "DECAY"),
+        for ((param, label, tip), cell) in [
+            (&p.width, "WIDTH", "Stereo width"),
+            (&p.room, "ROOM", "How much of the room you hear"),
+            (&p.room_size, "DECAY", "How long the room rings on"),
         ]
         .into_iter()
         .zip(&cells[1..])
@@ -366,6 +391,7 @@ impl Panel {
                 .arc(true)
                 .accent(BLUE)
                 .label(label)
+                .tooltip(tip)
                 .show_labelled(ui, *cell);
         }
     }
@@ -378,6 +404,7 @@ impl Panel {
             .arc(true)
             .accent(GOLD)
             .label("VOLUME")
+            .tooltip("Output level")
             .show_labelled(ui, knob);
         let bars = layout::columns(meters, 2, 4.0);
         let db = |x: f32| 20.0 * x.max(1e-6).log10();
@@ -552,13 +579,14 @@ fn short_name(piano: PianoId) -> &'static str {
 }
 
 /// Knobs for `params` side by side across `rect`.
-fn knob_row(ui: &mut Ui<'_>, rect: Rect, params: &[(&FloatParam, &str)], accent: Color32) {
+fn knob_row(ui: &mut Ui<'_>, rect: Rect, params: &[(&FloatParam, &str, &str)], accent: Color32) {
     let cells = layout::columns(rect, params.len(), 6.0);
-    for ((param, label), cell) in params.iter().zip(cells) {
+    for ((param, label, tip), cell) in params.iter().zip(cells) {
         Knob::new(*param as &dyn Param)
             .arc(true)
             .accent(accent)
             .label(*label)
+            .tooltip(*tip)
             .show_labelled(ui, cell);
     }
 }
