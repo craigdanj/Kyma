@@ -13,7 +13,7 @@ use ichos::prelude::*;
 use ichos::vello::skin::{ButtonLook, ButtonShape, Interaction};
 use ichos::vello::{
     Align2, Chassis, Color32, Keyboard, Knob, Led, Meter, Module, NoteEvent, PillButton, Pos2,
-    Rect, Theme, Ui, Vec2, VelloEditor, layout,
+    Rect, Theme, Ui, Vec2, VelloEditor, WindowIcon, layout,
 };
 use ichos::{EventSender, LoadStatus, PresetLibrary};
 use std::sync::Mutex;
@@ -622,6 +622,11 @@ pub fn editor(panel: Panel, fallback: Box<dyn Editor>) -> Box<dyn Editor> {
         .with_theme(theme())
         // Drag the window's corner to scale the whole panel, down to 75%.
         .with_scaling(MIN_SCALE)
+        .with_icon(WindowIcon {
+            rgba: super::icon::rgba(256),
+            width: 256,
+            height: 256,
+        })
         .with_fallback(fallback)
         .boxed()
 }
